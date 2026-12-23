@@ -2,6 +2,9 @@
 
 import { PAGE, expect, moves, openSaved, square, startTwoPlayers, test } from './page.js';
 
+// Drawing without a graphics card is slow
+test.describe.configure({ timeout: 60_000 });
+
 test('every sound can be heard, is not too loud, and fades out', async ({ page }) => {
   await page.goto(PAGE);
   const sounds = await page.evaluate(async () => {

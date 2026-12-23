@@ -6,6 +6,7 @@ import { PIECE_NAMES } from '../board2d/pieces.js';
 import { squareAt, squarePosition } from './board.js';
 import { createCamera } from './camera.js';
 import { ON_TOP, createMarks } from './marks.js';
+import { createMotion } from './motion.js';
 import { createStage } from './stage.js';
 
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,6 +34,14 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   const stage = createStage(canvas, orbit);
   const marks = createMarks();
   stage.scene.add(marks.object);
+  const motion = createMotion({
+    pieces: stage.pieces,
+    burst: stage.burst,
+    sink(square, depth) {
+      stage.board.sink(square, depth);
+      marks.sink(square, depth);
+    },
+  });
   // Only the pieces move, so shadows are drawn again only when they do
   stage.renderer.shadowMap.autoUpdate = false;
   let shadowsChanged = true;
@@ -40,7 +49,8 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   let facing = 0; // the side that the pieces look at
   let marksChanged = true;
   let started = false;
-  let movesShown = 0;
+  let shown = { fen: null, moves: 0 };
+  let isFlipped = false;
 
   // With reduced motion nothing moves by itself, so a picture is drawn only
   // after a change. Without it, every frame is drawn.
@@ -50,22 +60,27 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   };
 
   function drawPieces(game) {
-    // The others watch a piece that has just moved. After a load, an undo or a
-    // new game they look at nobody.
-    const { moves } = game;
-    const movedTo = started && moves.length > movesShown && moves.at(-1).to;
-    movesShown = moves.length;
-    let moved = null;
-    stage.pieces.object.clear();
-    for (const { square, type, color } of game.pieces) {
+    const { fen, moves } = game;
+    // Such as when only the side of the player changed
+    if (fen === shown.fen) return;
+    // A piece that has just moved hops, and the others watch it. After a load, an
+    // undo or a new game everything stands still and they look at nobody.
+    const move = started && moves.length > shown.moves ? moves.at(-1) : null;
+    shown = { fen, moves: moves.length };
+    if (move) motion.begin(move);
+    else motion.stop();
+
+    const add = ({ square, type, color }) => {
       const side = color === 'w' ? 'white' : 'black';
       const piece = stage.pieces.add(side, PIECE_NAMES[type], squarePosition(square));
       piece.userData = { square, type };
-      if (square === movedTo) moved = piece;
-    }
-    stage.pieces.watch(moved);
+      return piece;
+    };
+    stage.pieces.object.clear();
+    const pieces = game.pieces.map(add);
+    for (const captured of motion.waiting()) add(captured).userData.captured = true;
+    stage.pieces.watch(pieces.find(({ userData }) => userData.square === move?.to) ?? null);
     turnPieces();
-    redraw();
   }
 
   // All faces look at the player, and turn along when the player changes
@@ -90,8 +105,10 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   // Call after every change to the game, once the flat board is up to date.
   // "flipped" means the player sits at Black's side.
   function update({ game, flipped }) {
-    orbit.sitAt(flipped, { jump: !started });
+    isFlipped = flipped;
+    if (!started) orbit.sitAt(flipped, { jump: true });
     drawPieces(game);
+    redraw();
   }
 
   const raycaster = new Raycaster();
@@ -153,6 +170,9 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     // A long gap, such as a hidden tab, counts as one slow frame
     const seconds = calm ? Infinity : Math.min((now - lastFrame) / 1000, 0.1);
     lastFrame = now;
+    if (motion.update(seconds)) shadowsChanged = true;
+    // The camera waits for the landing, so both players see the move
+    if (!motion.isFlying()) orbit.sitAt(isFlipped);
     const view = orbit.update(seconds);
     if (view.side !== facing) {
       facing = view.side;

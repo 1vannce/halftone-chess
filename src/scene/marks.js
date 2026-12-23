@@ -76,12 +76,21 @@ export function createMarks() {
           const onTop = kind in ON_TOP;
           const mark = new Mesh(shape, (onTop ? paintOnTop : paint)[color]);
           if (onTop) mark.renderOrder = color === 'black' ? 2 : 3;
-          mark.position.set(x, -z, layer * 0.002 + (color === 'white' ? 0.001 : 0));
+          const height = layer * 0.002 + (color === 'white' ? 0.001 : 0);
+          mark.position.set(x, -z, height);
+          mark.userData = { square, height };
           marks.add(mark);
         }
       }
     });
   }
 
-  return { object: marks, show };
+  // The marks go down with their tile
+  function sink(square, depth) {
+    for (const { position, userData } of marks.children) {
+      if (userData.square === square) position.z = userData.height - depth;
+    }
+  }
+
+  return { object: marks, show, sink };
 }
