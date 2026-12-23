@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { squarePosition } from '../src/scene/board.js';
+import { grassShape, rockShape, waterShape } from '../src/scene/island.js';
+import { pieceKinds, pieceShape } from '../src/scene/pieces.js';
+import { themes } from '../src/scene/themes.js';
+import { Color } from '../vendor/three/three.module.js';
+
+const colorsOf = (theme) => Object.entries(theme).filter(([, value]) => typeof value === 'string');
+
+// WCAG contrast, from 1 (the same) to 21 (black on white)
+function contrast(first, second) {
+  const [dark, light] = [first, second]
+    .map((color) => new Color(color).g)
+    .sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+test('both themes set the same values, all in grays', () => {
+  assert.deepEqual(Object.keys(themes.night), Object.keys(themes.day));
+  for (const theme of Object.values(themes)) {
+    for (const [name, value] of colorsOf(theme)) {
+      const channels = [1, 3, 5].map((start) => parseInt(value.slice(start, start + 2), 16));
+      const spread = Math.max(...channels) - Math.min(...channels);
+      assert.ok(spread <= 8, `${name} ${value} is not gray`);
+    }
+  }
+});
+
+test('the two sides are far apart in both themes', () => {
+  for (const theme of Object.values(themes)) {
+    assert.ok(contrast(theme.whitePiece, theme.blackPiece) > 10);
+    assert.ok(contrast(theme.whitePiece, theme.whiteEyes) > 10);
+    assert.ok(contrast(theme.blackPiece, theme.blackEyes) > 10);
+  }
+});
+
+test('squares sit where a player expects them', () => {
+  assert.deepEqual(squarePosition('a1'), { x: -3.5, z: 3.5 });
+  assert.deepEqual(squarePosition('h8'), { x: 3.5, z: -3.5 });
+});
+
+test('every piece fits inside one square and stands on the board', () => {
+  for (const kind of pieceKinds) {
+    const { body } = pieceShape(kind);
+    body.computeBoundingBox();
+    const { min, max } = body.boundingBox;
+    assert.ok(Math.max(max.x, -min.x, max.z, -min.z) < 0.5, `${kind} is too wide`);
+    assert.ok(Math.abs(min.y) < 0.01, `${kind} does not touch the board`);
+  }
+});
+
+test('island shapes have valid points', () => {
+  for (const shape of [grassShape(), rockShape(), waterShape()]) {
+    assert.ok(shape.attributes.position.array.every(Number.isFinite));
+  }
+});
+
+test('the grass faces up, not inside out', () => {
+  const { position, normal } = grassShape().attributes;
+  for (let i = 0; i < position.count; i += 1) {
+    if (Math.hypot(position.getX(i), position.getZ(i)) < 5) assert.ok(normal.getY(i) > 0.9);
+  }
+});
