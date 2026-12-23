@@ -1,17 +1,21 @@
 // Starts the game and connects the rules, the board, the menus and saving.
 
 import { pickMove } from './ai/pick-move.js';
+import { createPlayer } from './audio/player.js';
+import { moveSounds } from './audio/sounds.js';
 import { createBoard } from './board2d/board.js';
 import { Game } from './game/game.js';
 import { fromSave, loadGame, saveGame, toSave } from './game/save.js';
 import { askNewGame, askPromotion } from './ui/dialogs.js';
 import { updatePanel } from './ui/panel.js';
 import { loadPreference, savePreference } from './ui/preferences.js';
+import { isSoundOn, setUpSound } from './ui/sound.js';
 import { setUpTheme } from './ui/theme.js';
 import { moveWords, statusWords } from './ui/words.js';
 
 const find = (id) => document.getElementById(id);
 const turnBoard = find('turn-board');
+const sounds = createPlayer({ muted: !isSoundOn() });
 
 let game;
 let thinking = new AbortController();
@@ -82,7 +86,9 @@ function changed(news) {
 }
 
 function play(move) {
-  changed(moveWords(game.move(move)));
+  const played = game.move(move);
+  sounds.play(moveSounds(game, played));
+  changed(moveWords(played));
 }
 
 async function playerMove(from, to) {
@@ -134,6 +140,11 @@ turnBoard.addEventListener('change', () => {
 });
 
 setUpTheme(find('theme'), (theme) => board3d?.applyTheme(theme));
+
+setUpSound(find('sound'), (isOn) => sounds.setMuted(!isOn));
+
+// In the capture phase, so the sound is ready before the tap does anything else
+document.addEventListener('click', () => sounds.unlock(), { capture: true });
 
 find('camera').addEventListener('click', ({ target }) => board3d?.look(target.value));
 
