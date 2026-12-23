@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { squarePosition } from '../src/scene/board.js';
+import { PIECE_NAMES } from '../src/board2d/pieces.js';
+import { squareAt, squarePosition } from '../src/scene/board.js';
 import { grassShape, rockShape, waterShape } from '../src/scene/island.js';
 import { pieceKinds, pieceShape } from '../src/scene/pieces.js';
 import { themes } from '../src/scene/themes.js';
@@ -39,6 +40,17 @@ test('the two sides are far apart in both themes', () => {
 test('squares sit where a player expects them', () => {
   assert.deepEqual(squarePosition('a1'), { x: -3.5, z: 3.5 });
   assert.deepEqual(squarePosition('h8'), { x: 3.5, z: -3.5 });
+});
+
+test('a point on the board belongs to one square', () => {
+  for (const square of ['a1', 'e4', 'h8']) assert.equal(squareAt(squarePosition(square)), square);
+  assert.equal(squareAt({ x: 0.1, z: 0.9 }), 'e4');
+  assert.equal(squareAt({ x: 4.1, z: 0 }), null);
+  assert.equal(squareAt({ x: 0, z: -4.1 }), null);
+});
+
+test('there is a shape for every kind of piece', () => {
+  assert.deepEqual([...pieceKinds].sort(), Object.values(PIECE_NAMES).sort());
 });
 
 test('every piece fits inside one square and stands on the board', () => {

@@ -1,21 +1,8 @@
 // The test scene: checks the look and the speed before the real game uses them.
-import {
-  BackSide,
-  BoxGeometry,
-  DirectionalLight,
-  Mesh,
-  MeshBasicMaterial,
-  PMREMGenerator,
-  Scene,
-  WebGLRenderer,
-} from '../../vendor/three/three.module.js';
-import { createBoard, squarePosition } from './board.js';
+import { squarePosition } from './board.js';
 import { createCamera } from './camera.js';
 import { createFpsMeter } from './fps-meter.js';
-import { createSky, halftone, setDotSize } from './halftone.js';
-import { createIsland } from './island.js';
-import { createPieces } from './pieces.js';
-import { themes } from './themes.js';
+import { createStage } from './stage.js';
 
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@500&display=swap';
@@ -24,6 +11,9 @@ const DETAIL = {
   high: { maxPixelRatio: 2, shadowSize: 1024 },
   low: { maxPixelRatio: 1, shadowSize: 512 },
 };
+
+// In board squares, see the camera
+const WHOLE_ISLAND = { width: 12.2, top: 8.2, front: 8.2 };
 
 const SETUP = [
   ['white', 'king', 'e1'],
@@ -56,49 +46,9 @@ function loadFonts() {
   document.head.append(link);
 }
 
-// Soft white panels in a dark room. The vinyl pieces reflect them.
-function createReflections(renderer) {
-  const room = new Scene();
-  const panel = new BoxGeometry(1, 1, 1);
-  const add = (gray, size, position) => {
-    const material = new MeshBasicMaterial({ side: BackSide });
-    material.color.setScalar(gray);
-    const mesh = new Mesh(panel, material);
-    mesh.scale.set(...size);
-    mesh.position.set(...position);
-    room.add(mesh);
-  };
-  add(0.35, [20, 20, 20], [0, 0, 0]);
-  add(9, [6, 0.2, 3], [-3, 8, 3]);
-  add(5, [0.2, 6, 4], [8, 3, 2]);
-  add(4, [0.2, 4, 6], [-8, 3, -3]);
-
-  const generator = new PMREMGenerator(renderer);
-  const { texture } = generator.fromScene(room, 0.02);
-  generator.dispose();
-  return texture;
-}
-
 function start() {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
-
-  const scene = new Scene();
-  scene.environment = createReflections(renderer);
-
-  const light = new DirectionalLight('#ffffff', Math.PI);
-  light.position.set(-7, 12, 5);
-  light.castShadow = true;
-  light.shadow.radius = 2.5;
-  light.shadow.normalBias = 0.04;
-  Object.assign(light.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 2, far: 26 });
-  scene.add(light);
-
-  const sky = createSky();
-  const island = createIsland();
-  const board = createBoard();
-  const pieces = createPieces();
-  scene.add(sky, island.object, board.object, pieces.object);
+  const orbit = createCamera(canvas, { fit: WHOLE_ISLAND });
+  const { renderer, pieces, ...stage } = createStage(canvas, orbit);
 
   // Everyone faces the first camera view, so the faces can be judged.
   for (const [side, kind, square] of SETUP) {
@@ -109,34 +59,18 @@ function start() {
   const jumpFrom = squarePosition('g1');
   const jumpTo = squarePosition('f3');
 
-  const orbit = createCamera(canvas);
   const meter = createFpsMeter();
   let themeName = 'night';
   let detailName = 'high';
 
   function resize() {
-    const { maxPixelRatio, shadowSize } = DETAIL[detailName];
-    const pixelRatio = Math.min(devicePixelRatio, maxPixelRatio);
-    renderer.setPixelRatio(pixelRatio);
-    renderer.setSize(innerWidth, innerHeight, false);
-    setDotSize(pixelRatio);
-    orbit.resize(innerWidth, innerHeight);
-    if (light.shadow.mapSize.x !== shadowSize) {
-      light.shadow.mapSize.set(shadowSize, shadowSize);
-      light.shadow.map?.dispose();
-      light.shadow.map = null;
-    }
+    stage.resize({ width: innerWidth, height: innerHeight }, DETAIL[detailName]);
   }
 
   function applyTheme() {
-    const theme = themes[themeName];
     document.body.dataset.theme = themeName;
     themeButton.textContent = themeName === 'night' ? '☀︎ Day' : '☾ Night';
-    halftone.ink.value = theme.ink;
-    sky.material.uniforms.sky.value.set(theme.sky);
-    sky.material.uniforms.skyDots.value.set(theme.skyDots);
-    sky.material.uniforms.glow.value = theme.glow;
-    for (const part of [island, board, pieces]) part.applyTheme(theme);
+    stage.applyTheme(themeName);
   }
 
   // The knight hops back and forth with a little squash and stretch.
@@ -191,11 +125,8 @@ function start() {
   let nextReport = 0;
   renderer.setAnimationLoop((now) => {
     const time = calmMotion.matches ? 0 : now / 1000;
-    halftone.time.value = time;
-    island.update(time);
     hop(time);
-    orbit.update(Math.sin(time * 0.35) * 0.3);
-    renderer.render(scene, orbit.camera);
+    stage.render(time, orbit.update(0, Math.sin(time * 0.35) * 0.3));
 
     meter.frame(now);
     if (now >= nextReport) {

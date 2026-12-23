@@ -5,14 +5,25 @@ import {
   Matrix4,
   Mesh,
 } from '../../vendor/three/three.module.js';
+import { createCoordinates } from './coordinates.js';
 import { roundedBlock } from './geometry.js';
 import { halftoneMaterial } from './halftone.js';
+
+const SLAB_TOP = -0.06;
 
 // The center of a square such as "e4". White sits at positive z.
 export function squarePosition(square) {
   const file = square.charCodeAt(0) - 'a'.charCodeAt(0);
   const rank = Number(square[1]) - 1;
   return { x: file - 3.5, z: 3.5 - rank };
+}
+
+// The square at a point on the board, or null next to it.
+export function squareAt({ x, z }) {
+  const file = Math.floor(x + 4);
+  const rank = Math.floor(4 - z);
+  if (file < 0 || file > 7 || rank < 0 || rank > 7) return null;
+  return String.fromCharCode('a'.charCodeAt(0) + file) + (rank + 1);
 }
 
 export function createBoard() {
@@ -24,7 +35,7 @@ export function createBoard() {
   };
 
   const slab = new Mesh(roundedBlock(9, 0.8, 0.45, 0.12), materials.slab);
-  slab.position.y = -0.06;
+  slab.position.y = SLAB_TOP;
   slab.castShadow = true;
   slab.receiveShadow = true;
   board.add(slab);
@@ -47,7 +58,12 @@ export function createBoard() {
   dark.receiveShadow = true;
   board.add(light, dark);
 
+  const coordinates = createCoordinates();
+  coordinates.object.position.y = SLAB_TOP + 0.005;
+  board.add(coordinates.object);
+
   function applyTheme(theme) {
+    coordinates.applyTheme(theme);
     for (const [name, material] of Object.entries(materials)) material.color.set(theme[name]);
   }
 

@@ -24,6 +24,31 @@ const announce = (text) => {
 
 const board = createBoard(find('board'), { onMove: playerMove, announce });
 
+// The 3D board, or null while it loads and when this browser cannot show it.
+// The flat board then does the work, see CSS for body[data-board].
+let board3d = null;
+
+const useBoard = (name) => {
+  document.body.dataset.board = name;
+};
+
+async function load3d() {
+  try {
+    const { createBoard3d } = await import('./scene/board3d.js');
+    board3d = createBoard3d(find('board'), {
+      onLost: () => useBoard('flat'),
+      onRestored: () => useBoard('3d'),
+    });
+    board3d.applyTheme(document.body.dataset.theme);
+    show();
+    board3d.start();
+  } catch (error) {
+    console.warn('No 3D here, so the flat board is used.', error);
+    board3d = null;
+    useBoard('flat');
+  }
+}
+
 // Which side sits at the top of the screen changes with the player
 function isFlipped() {
   const { mode, playerColor } = game.settings;
@@ -36,6 +61,7 @@ function isFlipped() {
 function show() {
   const flipped = isFlipped();
   board.update({ game, flipped, locked: game.isComputerTurn || Boolean(game.result) });
+  board3d?.update({ game, flipped });
   updatePanel(game, { flipped });
 }
 
@@ -100,7 +126,9 @@ turnBoard.addEventListener('change', () => {
   show();
 });
 
-setUpTheme(find('theme'));
+setUpTheme(find('theme'), (theme) => board3d?.applyTheme(theme));
+
+find('camera').addEventListener('click', ({ target }) => board3d?.look(target.value));
 
 // When the page is a Claude artifact, "hot" hands the game over to the new
 // version of the page. Anywhere else the game comes from storage.
@@ -108,6 +136,7 @@ function start(handoff) {
   game = fromSave(handoff?.game) ?? loadGame() ?? new Game();
   hot?.snapshot(() => ({ game: toSave(game) }));
   show();
+  load3d();
   computerMove();
 }
 

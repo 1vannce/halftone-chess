@@ -1,0 +1,111 @@
+// Plays the game on the 3D board. A graphics card is not needed.
+
+import { PAGE, expect, moves, openSaved, square, startTwoPlayers, test, title } from './page.js';
+
+// Without motion the camera is where it should be at once
+// Drawing without a graphics card is slow
+test.describe.configure({ timeout: 60_000 });
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const ready = (page) => expect(page.locator('#scene')).toBeVisible();
+
+// Where to tap for a square, from the player's side or from the top. On a piece
+// that is its head, because the piece in front may hide the rest.
+async function placeOf(page, name, { flipped = false, view = 'reset' } = {}) {
+  return page.evaluate(
+    async (options) => {
+      const { createCamera } = await import('/src/scene/camera.js');
+      const { squarePosition } = await import('/src/scene/board.js');
+      const { Vector3 } = await import('/vendor/three/three.module.js');
+      const orbit = createCamera(document.createElement('canvas'));
+      const { width, height } = document.querySelector('#scene').getBoundingClientRect();
+      orbit.resize({ width, height }, document.querySelector('#board').getBoundingClientRect());
+      orbit.sitAt(options.flipped);
+      orbit.show(options.view);
+      orbit.update(Infinity);
+      orbit.camera.updateProjectionMatrix();
+      const { x, z } = squarePosition(options.name);
+      const isEmpty = !document.querySelector(`[data-square="${options.name}"] .piece`);
+      const place = new Vector3(x, isEmpty ? 0 : 0.55, z).project(orbit.camera);
+      return { x: ((place.x + 1) / 2) * width, y: ((1 - place.y) / 2) * height };
+    },
+    { name, flipped, view },
+  );
+}
+
+async function tap(page, name, options) {
+  const { x, y } = await placeOf(page, name, options);
+  await page.mouse.click(x, y);
+}
+
+test('plays moves with taps, survives a reload and goes on', async ({ page }) => {
+  await page.goto(PAGE);
+  await ready(page);
+  await startTwoPlayers(page);
+
+  await tap(page, 'e2');
+  await expect(square(page, 'e2')).toHaveAttribute('aria-selected', 'true');
+  await tap(page, 'e4');
+  await expect(moves(page)).toHaveText(['e4']);
+
+  // The camera now sits at Black's side
+  await tap(page, 'd7', { flipped: true });
+  await tap(page, 'd5', { flipped: true });
+  await expect(moves(page)).toHaveText(['e4', 'd5']);
+
+  await page.reload();
+  await ready(page);
+  await expect(title(page)).toHaveText('White to move');
+  await tap(page, 'e4');
+  await tap(page, 'd5');
+  await expect(moves(page)).toHaveText(['e4', 'd5', 'exd5']);
+});
+
+test('dragging turns the camera and never moves a piece', async ({ page }) => {
+  await openSaved(page, 'e2e4 e7e5');
+  await ready(page);
+  const from = await placeOf(page, 'd2');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y - 60, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('[aria-selected="true"]')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await tap(page, 'd2');
+  await expect(square(page, 'd2')).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'Top' }).click();
+  await tap(page, 'd4', { view: 'top' });
+  await expect(moves(page)).toHaveText(['e4', 'e5', 'd4']);
+});
+
+test('the keyboard still plays', async ({ page }) => {
+  await openSaved(page, 'e2e4 e7e5');
+  await ready(page);
+  await square(page, 'e2').focus();
+  for (const key of ['ArrowLeft', 'Enter', 'ArrowUp', 'ArrowUp', 'Enter']) {
+    await page.keyboard.press(key);
+  }
+  await expect(moves(page)).toHaveText(['e4', 'e5', 'd4']);
+});
+
+test('the flat board takes over when the browser takes 3D away', async ({ page }) => {
+  await openSaved(page, 'e2e4 e7e5');
+  await ready(page);
+  await page.evaluate(() => {
+    const context = document.querySelector('#scene').getContext('webgl2');
+    window.graphics = context.getExtension('WEBGL_lose_context');
+    window.graphics.loseContext();
+  });
+  await expect(page.locator('#scene')).toBeHidden();
+  await square(page, 'd2').click();
+  await square(page, 'd4').click();
+  await expect(moves(page)).toHaveText(['e4', 'e5', 'd4']);
+
+  await page.evaluate(() => window.graphics.restoreContext());
+  await ready(page);
+  await tap(page, 'e5', { flipped: true });
+  await tap(page, 'd4', { flipped: true });
+  await expect(moves(page)).toHaveText(['e4', 'e5', 'd4', 'exd4']);
+});

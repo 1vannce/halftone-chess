@@ -2,10 +2,12 @@
 
 import { loadPreference, savePreference } from './preferences.js';
 
-export function setUpTheme(button) {
+// onChange gets 'day' or 'night', also once at the start.
+export function setUpTheme(button, onChange) {
   const show = (theme) => {
     document.body.dataset.theme = theme;
     button.setAttribute('aria-label', theme === 'day' ? 'Switch to night' : 'Switch to day');
+    onChange(theme);
   };
 
   show(loadPreference('theme') === 'day' ? 'day' : 'night');
