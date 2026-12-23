@@ -1,123 +1,60 @@
-// Simple pieces: short and chubby, glossy vinyl, with dot eyes.
+// The pieces on the board: glossy vinyl, with eyes that blink and watch.
 import {
-  BoxGeometry,
-  CapsuleGeometry,
-  CylinderGeometry,
+  Color,
   Group,
-  LatheGeometry,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  SplineCurve,
-  TorusGeometry,
-  Vector2,
-  Color,
+  Vector3,
 } from '../../vendor/three/three.module.js';
-import { ball, merge } from './geometry.js';
+import { pieceShape } from './piece-shapes.js';
 
-// Spins an outline of [radius, height] points into a round body.
-function turned(outline) {
-  const curve = new SplineCurve(outline.map(([radius, height]) => new Vector2(radius, height)));
-  // The curve can dip just below zero near the middle, so keep it at zero or above.
-  const points = curve.getPoints(26).map((point) => new Vector2(Math.max(point.x, 0), point.y));
-  return new LatheGeometry(points, 28);
+const BLINK = 0.18; // seconds
+const WATCH = 1.1; // seconds that the others watch a piece after it moved
+const EYE_SPEED = 9;
+const ACCENT = { white: 0.85, black: 0.2 };
+const { clamp } = MathUtils;
+
+// How far open the eyes are, from almost 0 to 1. Every place on the board has
+// its own rhythm, one blink in 3 to 7 seconds. At time 0 all eyes are open.
+export function eyesOpen(time, { x, z }) {
+  const random = MathUtils.euclideanModulo(Math.sin(x * 12.99 + z * 78.23) * 43758.5, 1);
+  const pause = 3 + 4 * random;
+  const sinceBlink = (time + random * (pause - 1)) % pause;
+  // The first blink comes at the end of the pause
+  const progress = clamp((sinceBlink - (pause - BLINK)) / BLINK, 0, 1);
+  return 1 - 0.92 * Math.sin(progress * Math.PI);
 }
 
-// Two dots on the front of a head. The front is positive z.
-function eyes(height, forward, spread = 0.085, size = 0.042) {
-  return merge(
-    [-spread, spread].map((x) =>
-      ball(size, 0, 0, 0, 12).scale(1, 1.35, 0.6).translate(x, height, forward),
-    ),
-  );
-}
-
-const shapes = {
-  pawn: () => ({
-    body: merge([
-      turned([[0, 0], [0.3, 0], [0.35, 0.07], [0.31, 0.17], [0.19, 0.3], [0.14, 0.45], [0, 0.5]]),
-      ball(0.23, 0, 0.56, 0),
-    ]),
-    eyes: eyes(0.59, 0.215),
-  }),
-
-  knight: () => ({
-    body: merge([
-      turned([[0, 0], [0.33, 0], [0.39, 0.07], [0.35, 0.18], [0.24, 0.27], [0, 0.32]]),
-      // neck, head, nose, mane and ears
-      ball(0.25, 0, 0, 0).scale(0.86, 1.5, 1).rotateX(0.22).translate(0, 0.5, -0.03),
-      ball(0.23, 0, 0, 0).scale(0.92, 0.95, 1.1).translate(0, 0.83, 0.07),
-      ball(0.17, 0, 0, 0).scale(0.95, 0.85, 1.25).rotateX(0.3).translate(0, 0.75, 0.29),
-      ball(0.1, 0, 0.99, -0.09),
-      ball(0.1, 0, 0.85, -0.21),
-      ball(0.1, 0, 0.68, -0.27),
-      ball(0.07, 0, 0, 0, 12).scale(0.8, 1.7, 0.7).translate(0.12, 1.05, 0.02),
-      ball(0.07, 0, 0, 0, 12).scale(0.8, 1.7, 0.7).translate(-0.12, 1.05, 0.02),
-    ]),
-    eyes: eyes(0.92, 0.27, 0.115),
-  }),
-
-  bishop: () => ({
-    body: merge([
-      turned([[0, 0], [0.32, 0], [0.38, 0.07], [0.34, 0.18], [0.21, 0.34], [0.15, 0.52], [0, 0.58]]),
-      turned([[0, 0.48], [0.19, 0.53], [0.255, 0.69], [0.2, 0.89], [0.08, 1.03], [0, 1.06]]),
-      ball(0.075, 0, 1.09, 0, 14),
-    ]),
-    eyes: eyes(0.72, 0.235),
-  }),
-
-  rook: () => ({
-    body: merge([
-      turned([[0, 0], [0.35, 0], [0.4, 0.08], [0.36, 0.2], [0.26, 0.32], [0.23, 0.52], [0, 0.56]]),
-      new CylinderGeometry(0.3, 0.27, 0.34, 28).translate(0, 0.65, 0),
-      // the wall on top, with gaps
-      ...[0, 1, 2, 3, 4].map((i) =>
-        new BoxGeometry(0.17, 0.17, 0.11).translate(0, 0.88, 0.235).rotateY((i / 5) * Math.PI * 2),
-      ),
-    ]),
-    eyes: eyes(0.68, 0.28, 0.1),
-  }),
-
-  queen: () => ({
-    body: merge([
-      turned([[0, 0], [0.35, 0], [0.41, 0.08], [0.37, 0.2], [0.24, 0.38], [0.18, 0.62], [0, 0.68]]),
-      ball(0.27, 0, 0.78, 0),
-      new TorusGeometry(0.2, 0.055, 10, 28).rotateX(Math.PI / 2).translate(0, 0.98, 0),
-      ...[0, 1, 2, 3, 4, 5].map((i) => {
-        const angle = (i / 6) * Math.PI * 2;
-        return ball(0.07, Math.sin(angle) * 0.215, 1.07, Math.cos(angle) * 0.215, 12);
-      }),
-      ball(0.1, 0, 1.08, 0, 14),
-    ]),
-    eyes: eyes(0.8, 0.255, 0.095),
-  }),
-
-  king: () => ({
-    body: merge([
-      turned([[0, 0], [0.37, 0], [0.43, 0.08], [0.39, 0.21], [0.27, 0.4], [0.2, 0.66], [0, 0.72]]),
-      ball(0.29, 0, 0.84, 0),
-      new TorusGeometry(0.2, 0.05, 10, 28).rotateX(Math.PI / 2).translate(0, 1.06, 0),
-      new CapsuleGeometry(0.055, 0.24, 4, 12).translate(0, 1.26, 0),
-      new CapsuleGeometry(0.055, 0.16, 4, 12).rotateZ(Math.PI / 2).translate(0, 1.29, 0),
-    ]),
-    eyes: eyes(0.87, 0.272, 0.1),
-  }),
-};
-
-export const pieceKinds = Object.keys(shapes);
-
-export function pieceShape(kind) {
-  return shapes[kind]();
+// How far to turn the eyes toward something at this angle, from -1 to 1.
+// 0 is straight ahead. The eyes go to the side for things behind the piece.
+export function glance(angle) {
+  return clamp(Math.sin(angle) * 1.8, -1, 1);
 }
 
 // Glossy vinyl with a rim of light or shade along the outline.
 function vinyl(rimStrength) {
   const rim = { value: new Color() };
+  const accentColor = { value: new Color() };
   const material = new MeshStandardMaterial({ roughness: 0.24, metalness: 0 });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.rim = rim;
+    Object.assign(shader.uniforms, { rim, accentColor });
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float accent;\nvarying float accented;',
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\naccented = accent;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 rim;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 rim;\nuniform vec3 accentColor;\nvarying float accented;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, accentColor, accented);',
+      )
       .replace(
         '#include <opaque_fragment>',
         `float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
@@ -126,7 +63,7 @@ function vinyl(rimStrength) {
       );
   };
   material.customProgramCacheKey = () => `vinyl ${rimStrength}`;
-  return { material, rim: rim.value };
+  return { material, rim: rim.value, accent: accentColor.value };
 }
 
 export function createPieces() {
@@ -138,15 +75,58 @@ export function createPieces() {
   const built = {};
 
   function add(side, kind, { x, z }, turn = 0) {
-    built[kind] ??= pieceShape(kind);
+    const shape = (built[kind] ??= pieceShape(kind));
     const piece = new Group();
-    const body = new Mesh(built[kind].body, sides[side].material);
+    const body = new Mesh(shape.body, sides[side].material);
     body.castShadow = true;
-    piece.add(body, new Mesh(built[kind].eyes, sides[side].eyes));
+    const eyes = new Mesh(shape.eyes, sides[side].eyes);
+    eyes.position.y = shape.head;
+    eyes.rotation.order = 'YXZ';
+    eyes.userData = { turn: shape.turn, nod: shape.nod };
+    piece.add(body, eyes);
     piece.position.set(x, 0, z);
     piece.rotation.y = turn;
     pieces.add(piece);
     return piece;
+  }
+
+  // The place that all eyes are on, and how much they care, from 0 to 1. Kept
+  // here and not on the pieces, because those are made again after every move.
+  const target = new Vector3();
+  let watched = null;
+  let watchTime = 0;
+  let interest = 0;
+  let lastTime = 0;
+
+  // Call when a piece moves. The others watch it for a moment, then look at the
+  // player again. null means there is nothing to watch.
+  function watch(piece) {
+    watched = piece;
+    watchTime = lastTime;
+  }
+
+  // "time" is in seconds. It stays 0 when nothing may move.
+  function update(time) {
+    const part = 1 - Math.exp(-EYE_SPEED * clamp(time - lastTime, 0, 0.1));
+    lastTime = time;
+    const isWatching = watched && time > 0 && time - watchTime < WATCH;
+    if (isWatching) {
+      if (interest < 0.01) target.copy(watched.position);
+      else target.lerp(watched.position, part);
+    }
+    interest = time > 0 ? interest + ((isWatching ? 1 : 0) - interest) * part : 0;
+
+    for (const piece of pieces.children) {
+      const eyes = piece.children[1];
+      const { turn, nod } = eyes.userData;
+      const x = target.x - piece.position.x;
+      const z = target.z - piece.position.z;
+      const angle = piece === watched ? 0 : Math.atan2(x, z) - piece.rotation.y;
+      eyes.rotation.y = interest * turn * glance(angle);
+      // Up at the player, or level at the other pieces
+      eyes.rotation.x = -nod * (1 - interest);
+      eyes.scale.y = eyesOpen(time, piece.position);
+    }
   }
 
   function applyTheme(theme) {
@@ -155,8 +135,10 @@ export function createPieces() {
       side.material.envMapIntensity = theme.reflections;
       side.rim.set(theme[`${name}Rim`]);
       side.eyes.color.set(theme[`${name}Eyes`]);
+      // The accent is a gray between the piece and its eyes
+      side.accent.lerpColors(side.material.color, side.eyes.color, ACCENT[name]);
     }
   }
 
-  return { object: pieces, add, applyTheme };
+  return { object: pieces, add, watch, update, applyTheme };
 }
