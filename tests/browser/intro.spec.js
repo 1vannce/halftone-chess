@@ -32,6 +32,22 @@ async function open(page, { stay = false } = {}) {
   await page.goto(PAGE);
 }
 
+// Stops the clock of the scene in the middle of the intro, with pieces in the air.
+// Otherwise a slow computer could draw one frame before that moment and the next after it.
+async function holdHalfway(page) {
+  await page.addInitScript(() => {
+    const realNow = performance.now.bind(performance);
+    let start = null;
+    performance.now = () => {
+      if (!document.body?.hasAttribute('data-intro')) return realNow();
+      start ??= realNow();
+      return Math.min(realNow(), start + 900);
+    };
+    const { requestAnimationFrame } = window;
+    window.requestAnimationFrame = (draw) => requestAnimationFrame(() => draw(performance.now()));
+  });
+}
+
 const count = (page, name) => page.evaluate((key) => window[key], name);
 
 async function playsE4(page) {
@@ -103,6 +119,7 @@ for (const skip of [true, false]) {
   const when = skip ? 'right after a skip' : 'while the intro still plays';
   test(`a move ${when} ends with every piece in place`, async ({ page }) => {
     await keepPieces(page);
+    await holdHalfway(page);
     await open(page, { stay: true });
     await expect(cover(page)).toBeVisible({ timeout: 30_000 });
     // Pieces are still in the air, and the move comes before the next frame
