@@ -111,6 +111,30 @@ test('the flat board fills in while 3D loads slowly', async ({ page }) => {
   await expect(moves(page)).toHaveText(['e4', 'e5', 'd4', 'exd4']);
 });
 
+test('the sun and moon button changes the scene, and the choice is kept', async ({ page }) => {
+  await openSaved(page, 'e2e4 e7e5');
+  await ready(page);
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'night');
+  // How bright the sky is, between the panels at the left edge
+  const brightness = async () => {
+    const picture = await page.screenshot({ clip: { x: 2, y: 200, width: 8, height: 8 } });
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(data)).blob());
+      const pen = new OffscreenCanvas(8, 8).getContext('2d');
+      pen.drawImage(image, 0, 0);
+      return pen.getImageData(4, 4, 1, 1).data[0];
+    }, `data:image/png;base64,${picture.toString('base64')}`);
+  };
+  expect(await brightness()).toBeLessThan(60);
+
+  await page.getByRole('button', { name: 'Switch to day' }).click();
+  await expect.poll(brightness).toBeGreaterThan(200);
+  await page.reload();
+  await ready(page);
+  await expect(page.getByRole('button', { name: 'Switch to night' })).toBeVisible();
+  await expect.poll(brightness).toBeGreaterThan(200);
+});
+
 test('the keyboard still plays', async ({ page }) => {
   await openSaved(page, 'e2e4 e7e5');
   await ready(page);

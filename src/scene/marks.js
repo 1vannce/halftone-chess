@@ -19,10 +19,10 @@ const frame = (inner, outer) =>
   new RingGeometry(inner * Math.SQRT2, outer * Math.SQRT2, 4, 1, Math.PI / 4);
 
 // Small dots spread over the tile
-function dots() {
+function dots(radius) {
   const places = [-0.32, -0.16, 0, 0.16, 0.32];
   return merge(
-    places.flatMap((x) => places.map((y) => new CircleGeometry(0.035, 10).translate(x, y, 0))),
+    places.flatMap((x) => places.map((y) => new CircleGeometry(radius, 10).translate(x, y, 0))),
   );
 }
 
@@ -39,7 +39,7 @@ const CAPTURE = { black: ring(0.38, 0.49), white: ring(0.4, 0.47) };
 
 // Black is drawn first and white on top of it
 const SHAPES = {
-  'last-move': { white: dots() },
+  'last-move': { black: dots(0.052), white: dots(0.035) },
   'in-check': { black: ring(0.34, 0.49), white: rays() },
   selected: { black: frame(0.36, 0.46), white: frame(0.38, 0.44) },
   'can-move': { black: new CircleGeometry(0.19, 28), white: new CircleGeometry(0.155, 28) },
