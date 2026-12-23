@@ -67,6 +67,16 @@ test('eyes watch a move, but not a load, an undo or a new game', async ({ page }
   expect((await eyesAfter(page, 6)).turn).toBeLessThan(0.02);
 });
 
+test('eyes open and look ahead when reduced motion is switched on', async ({ page }) => {
+  await start(page, 'e2e4 e7e5');
+  await play(page, 'd2', 'd4');
+  await expect(moves(page)).toHaveCount(3);
+  // Stop in the middle of a glance
+  expect((await eyesAfter(page, 5)).turn).toBeGreaterThan(0.5);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await eyesAfter(page, 1)).toEqual({ turn: 0, closed: 0 });
+});
+
 test.describe('with reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 

@@ -141,9 +141,12 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   }
 
   let lastFrame = 0;
+  let wasCalm = false;
   function draw(now = lastFrame) {
     const calm = calmMotion.matches;
-    if (calm && !pictureChanged) return;
+    // Draw once more when motion is switched off, so nothing stops halfway
+    if (calm && wasCalm && !pictureChanged) return;
+    wasCalm = calm;
     pictureChanged = false;
     if (marksChanged) drawMarks();
     marksChanged = false;
