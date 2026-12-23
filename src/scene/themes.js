@@ -3,9 +3,9 @@
 // "ink" is how dark the halftone dots are, as a share of the surface color.
 export const themes = {
   night: {
-    sky: '#0b0b0b',
-    skyDots: '#2c2c2c',
-    glow: 0.62,
+    sky: '#050505',
+    skyDots: '#242424',
+    glow: 0.42,
     grass: '#8c8c8c',
     rock: '#6a6a6a',
     trunk: '#4a4a4a',
@@ -26,9 +26,9 @@ export const themes = {
     reflections: 0.55,
   },
   day: {
-    sky: '#e9e9e9',
-    skyDots: '#bdbdbd',
-    glow: 0.5,
+    sky: '#f4f4f2',
+    skyDots: '#d4d4d2',
+    glow: 0.42,
     grass: '#c9c9c9',
     rock: '#9a9a9a',
     trunk: '#6a6a6a',
