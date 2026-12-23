@@ -28,6 +28,8 @@ const ENDINGS = {
   'bishops on the same color': ['5b1k/8/8/8/8/1p6/K6B/8 w - - 0 1', '', 'a2b3', DRAW, 'Neither side has enough pieces left to checkmate.'],
 };
 
+const SIZES = [[320, 568], [390, 844], [568, 320], [640, 360], [844, 390], [1280, 800]];
+
 const settingsFor = (startFen) => ({ mode: 'two-player', ...(startFen && { startFen }) });
 
 async function playLast(page, move) {
@@ -84,45 +86,98 @@ test.describe('on the flat board', () => {
     await expect(moves(page)).toHaveCount(0);
   });
 
+  const TWO_ENDS = ['checkmate by Black', 'a king against a king'];
+  // The panels as they sit around each board
+  const LAYOUTS = ['flat', '3d'];
+  const lookLike = (page, board) =>
+    page.evaluate((name) => (document.body.dataset.board = name), board);
+  const topId = (page, x, y) =>
+    page.evaluate(([left, top]) => document.elementFromPoint(left, top).closest('[id]').id, [x, y]);
+
   for (const hasTouch of [false, true]) {
     test.describe(hasTouch ? 'with a finger' : 'with a mouse', () => {
       test.use({ hasTouch, viewport: { width: 1280, height: 800 } });
+      const tap = (page, x, y) =>
+        hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+      const middleOf = async (locator) => {
+        const { x, y, width, height } = await locator.boundingBox();
+        return [x + width / 2, y + height / 2];
+      };
 
-      test('a tap on the big word only closes it', async ({ page }) => {
-        await page.clock.install();
-        await openSaved(page, 'f2f3 e7e5 g2g4', { mode: 'two-player' });
-        const turnBoard = page.locator('#turn-board');
-        await playLast(page, 'd8h4');
-        await expect(word(page)).toBeVisible();
-        // With the panels as they sit around the 3D board, the word covers the switch
-        await page.evaluate(() => (document.body.dataset.board = '3d'));
-        const box = await turnBoard.boundingBox();
-        const x = box.x + box.width / 2;
-        const y = box.y + box.height / 2;
-        const isCovered = ([left, top]) =>
-          Boolean(document.elementFromPoint(left, top).closest('#ending'));
-        expect(await page.evaluate(isCovered, [x, y])).toBe(true);
-        const tap = () => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      for (const board of LAYOUTS) {
+        for (const name of TWO_ENDS) {
+          test(`taps on the big word only close it, ${name}, ${board} board`, async ({ page }) => {
+            const [startFen, before, last] = ENDINGS[name];
+            const undo = page.getByRole('button', { name: 'Undo' });
+            await page.clock.install();
+            await openSaved(page, before, settingsFor(startFen));
+            await expect(square(page, 'e2')).toBeVisible();
+            await page.clock.pauseAt(Date.now() + 60_000);
+            await lookLike(page, board);
+            await playLast(page, last);
 
-        await tap();
-        await expect(word(page)).toHaveCount(0);
-        await expect(turnBoard).toBeChecked();
-        await tap();
-        await expect(turnBoard).not.toBeChecked();
+            // A double tap and a slow third one, over the switch if the word covers it
+            const turnBoard = page.locator('#turn-board');
+            let place = await middleOf(turnBoard);
+            if ((await topId(page, ...place)) !== 'ending') {
+              place = await middleOf(page.locator('#ending .word'));
+            }
+            for (const wait of [200, 200, 500]) {
+              expect(await topId(page, ...place)).toBe('ending');
+              await tap(page, ...place);
+              await expect(word(page)).toHaveCSS('opacity', '0');
+              await page.clock.fastForward(wait);
+            }
+            await expect(word(page)).toHaveCount(0);
+            await expect(turnBoard).toBeChecked();
 
-        // The word stays under a finger, also when its time is up, and goes after it lifts
-        await page.getByRole('button', { name: 'Undo' }).click();
-        await playLast(page, 'd8h4');
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-        await page.clock.fastForward(5000);
-        await expect(word(page)).toHaveCount(1);
-        await page.mouse.move(x, y + 300);
-        await page.mouse.up();
-        await page.clock.fastForward(500);
-        await expect(word(page)).toHaveCount(0);
-        await expect(turnBoard).not.toBeChecked();
-      });
+            // The word stays under a finger, also when its time is up, and goes after it lifts
+            await undo.click();
+            await playLast(page, last);
+            await page.mouse.move(...place);
+            await page.mouse.down();
+            await page.clock.fastForward(5000);
+            await expect(word(page)).toHaveCount(1);
+            await page.mouse.move(5, 5);
+            await page.mouse.up();
+            await page.clock.fastForward(500);
+            await expect(word(page)).toHaveCount(0);
+
+            // Play again works right after a tap on the word
+            await undo.click();
+            await playLast(page, last);
+            await tap(page, ...place);
+            await tap(page, ...(await middleOf(playAgain(page))));
+            await expect(word(page)).toHaveCount(0);
+            await expect(playAgain(page)).toBeHidden();
+          });
+        }
+      }
+    });
+  }
+
+  for (const name of TWO_ENDS) {
+    test(`nothing covers Play again on any screen, ${name}`, async ({ page }) => {
+      const [startFen, before, last] = ENDINGS[name];
+      await page.clock.install();
+      await openSaved(page, before, settingsFor(startFen));
+      await expect(square(page, 'e2')).toBeVisible();
+      await page.clock.pauseAt(Date.now() + 60_000);
+      await playLast(page, last);
+      await expect(word(page)).toHaveCount(1);
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        for (const board of LAYOUTS) {
+          await lookLike(page, board);
+          const box = await playAgain(page).boundingBox();
+          for (const x of [0.1, 0.5, 0.9]) {
+            for (const y of [0.1, 0.5, 0.9]) {
+              const id = await topId(page, box.x + box.width * x, box.y + box.height * y);
+              expect(id, `${board} at ${width}`).toBe('play-again');
+            }
+          }
+        }
+      }
     });
   }
 
@@ -130,7 +185,7 @@ test.describe('on the flat board', () => {
     await page.clock.install();
     await openSaved(page, 'f2f3 e7e5 g2g4', { mode: 'two-player' });
     await playLast(page, 'd8h4');
-    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [640, 360], [844, 390], [1280, 800]]) {
+    for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
       // Fonts differ from computer to computer
       for (const font of ['system-ui', 'DejaVu Sans', 'monospace']) {
@@ -274,6 +329,12 @@ test.describe('on the 3D board', () => {
     await run(page, 1000);
     await expect(word(page)).toHaveText(big + small);
     expect(await scene(page)).toEqual({ king: 'standing', pieces: 2, sweep: false });
+    const { x, y, width, height } = await word(page).locator('.word').boundingBox();
+    await page.mouse.dblclick(x + width / 2, y + height / 2);
+    await run(page, 500);
+    await expect(word(page)).toHaveCount(0);
+    await playAgain(page).click();
+    await expect(playAgain(page)).toBeHidden();
   });
 
   test('a king in check shivers once and the game goes on', async ({ page }) => {

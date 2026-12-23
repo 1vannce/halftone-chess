@@ -6,7 +6,7 @@
 import { statusWords } from './words.js';
 
 const SHOW_TIME = 3200; // ms, the same as the animation in css/style.css
-const LIFT_TIME = 400; // ms, a click comes well within this after the finger lifts
+const LIFT_TIME = 400; // ms, a click or a second tap comes well within this
 
 let isOver = true; // so a finished game that was just loaded shows no word
 let isHeld = false;
@@ -60,14 +60,15 @@ function show({ title, detail }) {
   const options = { capture: true, signal: listeners.signal };
   let timer = setTimeout(() => remove(), SHOW_TIME);
   const isOnWord = ({ target }) => ending.contains(target);
-  // After a tap on the word it stays until the click is over, or that click would
-  // reach what is under it. A drag or a long press ends without a click.
+  // A tap on the word hides it at once, but it goes on catching taps for a moment.
+  // Otherwise the click, or the second half of a double tap, would press what is under it.
   let isPressed = false;
   document.addEventListener(
     'pointerdown',
     (event) => {
       if (!isOnWord(event)) return remove();
       isPressed = true;
+      ending.className = 'closed';
       clearTimeout(timer);
     },
     options,
@@ -82,7 +83,6 @@ function show({ title, detail }) {
       options,
     );
   }
-  ending.addEventListener('click', () => remove());
   // The key of the last move may still be held down
   document.addEventListener('keydown', ({ repeat }) => repeat || remove(), options);
   remove = () => {

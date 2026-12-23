@@ -1029,6 +1029,21 @@ nav {
   pointer-events: auto;
 }
 
+/* Letters catch taps far above and below themselves, so only the box around them does */
+#ending .word span {
+  pointer-events: none;
+}
+
+#ending.closed {
+  opacity: 0;
+}
+
+/* In front of the big word, so it always works */
+#play-again {
+  position: relative;
+  z-index: 1;
+}
+
 #ending .detail {
   max-width: calc(100vw - 32px);
   margin-top: 14px;
