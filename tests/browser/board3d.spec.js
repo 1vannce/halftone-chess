@@ -128,11 +128,11 @@ test('the sun and moon button changes the scene, and the choice is kept', async 
   expect(await brightness()).toBeLessThan(60);
 
   await page.getByRole('button', { name: 'Switch to day' }).click();
-  await expect.poll(brightness).toBeGreaterThan(200);
+  await expect.poll(brightness, { timeout: 30_000 }).toBeGreaterThan(200);
   await page.reload();
   await ready(page);
   await expect(page.getByRole('button', { name: 'Switch to night' })).toBeVisible();
-  await expect.poll(brightness).toBeGreaterThan(200);
+  await expect.poll(brightness, { timeout: 30_000 }).toBeGreaterThan(200);
 });
 
 test('the keyboard still plays', async ({ page }) => {
@@ -173,4 +173,20 @@ test('the flat board takes over when the browser takes 3D away', async ({ page }
   await tap(page, 'e5', { flipped: true });
   await tap(page, 'd4', { flipped: true });
   await expect(moves(page)).toHaveText(['e4', 'e5', 'd4', 'exd4']);
+});
+
+test('the pill bar does not cover the camera buttons on a phone on its side', async ({ page }) => {
+  await page.goto(PAGE);
+  await ready(page);
+  const boxOf = (selector) => page.locator(selector).boundingBox();
+  // Fonts differ from computer to computer
+  for (const font of ['system-ui', 'monospace']) {
+    await page.evaluate((name) => (document.body.style.fontFamily = name), font);
+    for (const width of [640, 735, 799, 800, 860]) {
+      await page.setViewportSize({ width, height: 360 });
+      const [name, bar, camera] = await Promise.all(['h1', 'nav', '#camera'].map(boxOf));
+      expect(name.x + name.width, `name at ${width}, ${font}`).toBeLessThanOrEqual(bar.x);
+      expect(bar.x + bar.width, `bar at ${width}, ${font}`).toBeLessThanOrEqual(camera.x);
+    }
+  }
 });

@@ -92,3 +92,16 @@ test('at time 0, for reduced motion, all eyes are open and look ahead', () => {
     assert.equal(eyesOf(piece).scale.y, 1);
   }
 });
+
+test('a piece keeps its blinking rhythm while it hops', () => {
+  const { pieces, d4, run } = setUp();
+  run(FRAME);
+  const time = 60;
+  pieces.update(time);
+  const open = eyesOf(d4).scale.y;
+  for (let i = 1; i < 10; i += 1) {
+    d4.position.set(i / 10, 1, i / 5);
+    pieces.update(time);
+    assert.equal(eyesOf(d4).scale.y, open);
+  }
+});
