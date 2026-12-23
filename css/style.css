@@ -6,6 +6,7 @@ body {
   --quiet: #8a8a8a;
   --line: rgb(255 255 255 / 10%);
   --control-line: #6e6e6e;
+  --bar-shadow: rgb(0 0 0 / 30%);
   --void-dots: #1c1c1c;
   --slab: #2b2b2b;
   --slab-edge: #161616;
@@ -23,13 +24,14 @@ body[data-theme='day'] {
   --quiet: #666;
   --line: rgb(0 0 0 / 12%);
   --control-line: #858585;
+  --bar-shadow: rgb(0 0 0 / 10%);
   --void-dots: #dededc;
   --slab: #4a4a4a;
   --slab-edge: #2e2e2e;
   --slab-text: #dadada;
   --slab-shadow: #9a9a98;
-  --light-tile: #c8c8c8;
-  --dark-tile: #868686;
+  --light-tile: #bcbcbc;
+  --dark-tile: #7c7c7c;
   color-scheme: light;
 }
 
@@ -139,7 +141,7 @@ nav {
   border: 1px solid var(--line);
   border-radius: 999px;
   background: color-mix(in srgb, var(--background) 85%, transparent);
-  box-shadow: 0 20px 40px rgb(0 0 0 / 30%);
+  box-shadow: 0 20px 40px var(--bar-shadow);
   backdrop-filter: blur(12px);
   transform: translateX(-50%);
 }
@@ -440,8 +442,8 @@ main {
 /* What the tiles say. Every mark is black and white, so it shows on any tile. */
 
 .grid .last-move {
-  background-image: radial-gradient(circle, rgb(255 255 255 / 60%) 1.3px, transparent 1.7px);
-  background-size: 6px 6px;
+  background-image: radial-gradient(circle, #f4f4f2 1.2px, #0d0d0d 1.5px 1.8px, transparent 2.2px);
+  background-size: 7px 7px;
 }
 
 .grid [aria-selected='true'] {

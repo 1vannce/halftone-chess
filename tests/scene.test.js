@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { squareAt, squarePosition } from '../src/scene/board.js';
@@ -33,6 +34,36 @@ test('the two sides are far apart in both themes', () => {
     assert.ok(contrast(theme.whitePiece, theme.blackPiece) > 7);
     assert.ok(contrast(theme.whitePiece, theme.whiteEyes) > 7);
     assert.ok(contrast(theme.blackPiece, theme.blackEyes) > 7);
+  }
+});
+
+test('white pieces stand out from the tiles, and the sky stays quiet', () => {
+  for (const theme of Object.values(themes)) {
+    // The white pieces shine, so on screen they are close to this color
+    assert.ok(contrast('#f0f0ee', theme.lightTile) > 1.6);
+    assert.ok(contrast(theme.lightTile, theme.darkTile) > 2);
+    assert.ok(contrast(theme.sky, theme.skyDots) < 1.25);
+  }
+});
+
+test('the flat board and the page use the same grays as the scene', () => {
+  const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  const [night, day] = [/^body \{([^}]*)/m, /^body\[data-theme='day'\] \{([^}]*)/m].map(
+    (rule) => css.match(rule)[1],
+  );
+  const names = {
+    background: 'sky',
+    'void-dots': 'skyDots',
+    slab: 'slab',
+    'slab-text': 'coordinates',
+    'light-tile': 'lightTile',
+    'dark-tile': 'darkTile',
+  };
+  for (const [colors, theme] of [[night, themes.night], [day, themes.day]]) {
+    for (const [name, value] of Object.entries(names)) {
+      const [, color] = colors.match(new RegExp(`--${name}: (#\\w+);`));
+      assert.equal(new Color(color).getHexString(), new Color(theme[value]).getHexString(), name);
+    }
   }
 });
 
