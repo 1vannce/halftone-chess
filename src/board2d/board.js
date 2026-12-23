@@ -114,6 +114,8 @@ export function createBoard(element, { onMove, announce }) {
   element.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && selected) select(null);
 
+    // Alt, Ctrl and Cmd with an arrow belong to the browser, such as Back
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const step = ARROWS[event.key];
     const index = cells.indexOf(document.activeElement);
     if (!step || index < 0) return;

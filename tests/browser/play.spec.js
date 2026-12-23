@@ -191,6 +191,45 @@ test('the board turns between two players unless that is off', async ({ page }) 
   await expect(topLeft).toHaveAttribute('data-square', 'a8');
 });
 
+test('arrows with Alt, Ctrl or Cmd are left to the browser', async ({ page }) => {
+  await page.goto(PAGE);
+  await square(page, 'e2').focus();
+  const isStopped = (key, modifier) =>
+    square(page, 'e2').evaluate(
+      (cell, options) => !cell.dispatchEvent(new KeyboardEvent('keydown', options)),
+      { key, bubbles: true, cancelable: true, ...(modifier && { [modifier]: true }) },
+    );
+
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+    expect(await isStopped('ArrowLeft', modifier)).toBe(false);
+    await expect(square(page, 'e2')).toBeFocused();
+  }
+  expect(await isStopped('ArrowLeft')).toBe(true);
+  await expect(square(page, 'd2')).toBeFocused();
+});
+
+test('15 captured pieces fit on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  // The white rook takes every black pawn while the black king steps aside
+  const path = 'a5 b5 c5 d5 e5 f5 g5 h5 h4 g4 f4 e4 d4 c4 b4 a4'.split(' ');
+  const moveList = path
+    .slice(1)
+    .flatMap((to, i) => [path[i] + to, i % 2 ? 'b1c1' : 'c1b1'])
+    .slice(0, -1);
+  await openSaved(page, moveList.join(' '), {
+    playerColor: 'b',
+    level: 'medium',
+    startFen: '7K/8/8/Rppppppp/pppppppp/1PP5/8/2k5 w - - 0 1',
+  });
+
+  await expect(page.locator('#far-player')).toContainText('Computer, medium');
+  await expect(page.locator('#far-player .piece')).toHaveCount(15);
+  const extra = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(extra).toBe(0);
+});
+
 test('works when the browser blocks storage', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
