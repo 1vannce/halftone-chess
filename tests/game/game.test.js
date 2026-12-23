@@ -74,8 +74,19 @@ describe('moves', () => {
 
     assert.equal(game.move({ from: 'e2', to: 'e5' }), null);
     assert.equal(game.move({ from: 'e7', to: 'e5' }), null);
+    assert.equal(game.move({ to: 'e4' }), null);
+    assert.equal(game.move({ from: 'e2' }), null);
     assert.equal(game.fen, before);
     assert.equal(game.moves.length, 0);
+  });
+
+  test('played moves cannot be changed from outside', () => {
+    const game = new Game();
+    const move = game.move({ from: 'e2', to: 'e4' });
+
+    assert.throws(() => { move.to = 'e5'; }, TypeError);
+    assert.throws(() => { game.moves[0].to = 'e5'; }, TypeError);
+    assert.equal(game.moves[0].to, 'e4');
   });
 
   test('keeps the move list and the captured pieces', () => {
@@ -283,6 +294,18 @@ describe('game end', () => {
     assert.equal(game.result, null);
 
     play(game, 'e1e2');
+    assert.equal(game.result.reason, 'threefold-repetition');
+  });
+
+  test('a legal en passant capture makes a different position', () => {
+    // Right after e2e4 the d4 pawn can take on e3, so that position does not count
+    const game = play(
+      twoPlayers('3k4/8/8/8/3p4/8/4P3/4K3 w - - 0 1'),
+      'e2e4 d8d7 e1d1 d7d8 d1e1 d8d7 e1d1 d7d8 d1e1',
+    );
+    assert.equal(game.result, null);
+
+    play(game, 'd8d7');
     assert.equal(game.result.reason, 'threefold-repetition');
   });
 

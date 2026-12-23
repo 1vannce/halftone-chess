@@ -65,7 +65,7 @@ export class Game {
   }
 
   // Every move so far. Each has from, to, piece, color and san, plus captured
-  // and promotion when they apply.
+  // and promotion when they apply. They are read-only, because saves use them.
   get moves() {
     return [...this.#moves];
   }
@@ -108,11 +108,14 @@ export class Game {
   // is illegal, the game is over, or a promotion piece (q, r, b or n) is missing.
   move({ from, to, promotion }) {
     const isLegal = this.legalMoves(from).some(
-      (move) => move.to === to && (!move.promotion || move.promotion === promotion),
+      (move) =>
+        move.from === from &&
+        move.to === to &&
+        (!move.promotion || move.promotion === promotion),
     );
     if (!isLegal) return null;
 
-    const move = this.#chess.move({ from, to, promotion });
+    const move = Object.freeze(this.#chess.move({ from, to, promotion }));
     this.#moves.push(move);
     this.#positions.push(positionKey(this.fen));
     return move;

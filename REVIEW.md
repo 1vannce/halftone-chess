@@ -24,8 +24,10 @@ Report at most five Nits per review.
 - Browser code needs no build step and does not import npm packages by name
 - Behavior changes come with a test where the area has tests
 - Changes to `.github/` keep read-only permissions and a job timeout
-- The rules stay in `src/game/`. Screens and the computer opponent ask `Game`
-  what is legal and how the game ended, and never work it out themselves
+- `Game` in `src/game/` decides what is legal and how the game ended. Screens
+  ask it and never work it out themselves
+- The computer opponent may search with chess.js directly inside `src/ai/`, but
+  the move it picks is still played through `Game`
 - All four draws end the game on their own and give their reason: stalemate,
   threefold repetition, 50 moves and insufficient material. Checkmate comes first
 - Undo against the computer goes back to the player's previous turn. With two
