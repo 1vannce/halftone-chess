@@ -197,19 +197,21 @@ export function createIsland() {
     islet(-5, -2, -12.5, 0.17),
     islet(9.8, -2.6, -11.2, 0.15),
     islet(11.6, -3.4, 5, 0.17),
+    islet(-12.4, -2.4, -4, 0.21),
   ];
 
-  // Tall trees stand beside the board and small ones behind it, so none of them
-  // hides a piece from either player.
+  // Small and close to the edge, or they hide pieces when the camera is low.
+  // Bigger trees grow on the islets, which float lower and further away.
   const trees = [
-    ballTree(-5.75, -2.9, 1.2),
-    ballTree(-6.2, -1.1, 0.8),
-    ballTree(5.8, -2.6, 1.05),
-    ballTree(6.1, 1.4, 1.1),
-    ballTree(6.2, -0.4, 0.7),
-    ballTree(-2.7, -6.2, 0.65),
-    ballTree(-1.7, -6.45, 0.5),
-    ballTree(3.1, -5.8, 0.6),
+    ballTree(-6.6, -2.6, 0.46),
+    ballTree(-6.55, -1.7, 0.4),
+    ballTree(-5.8, -4, 0.36),
+    ballTree(6.3, -2.4, 0.5),
+    ballTree(6.75, 1.3, 0.54),
+    ballTree(6.7, 0.3, 0.4),
+    ballTree(-2.7, -6.2, 0.46),
+    ballTree(-1.8, -6.45, 0.36),
+    ballTree(3.1, -5.9, 0.42),
     ...islets,
   ];
 
@@ -261,9 +263,9 @@ export function createIsland() {
 
   // Each cloud drifts around its own spot and fades into dots at the bottom.
   const clouds = [
-    { x: -7.6, y: 0.4, z: -4.2, size: 1.15 },
+    { x: -9.6, y: -0.7, z: -7.4, size: 1.15 },
     { x: 8.2, y: -1.4, z: -2.4, size: 1.0 },
-    { x: 2.6, y: 0.8, z: -11.5, size: 1.25 },
+    { x: 2.6, y: -0.2, z: -12, size: 1.25 },
     { x: 5.4, y: -3.4, z: 6.2, size: 0.8 },
     { x: -6.6, y: -3.6, z: 5.2, size: 0.95 },
   ].map(({ x, y, z, size }, i) => {
