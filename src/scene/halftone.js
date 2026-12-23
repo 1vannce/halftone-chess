@@ -30,9 +30,8 @@ export function setDotSize(squareSize) {
 const dotFunction = /* glsl */ `
   const mat2 slant = mat2(0.7071, 0.7071, -0.7071, 0.7071);
 
-  float dotIn(vec2 grid, float tone) {
-    vec2 change = fwidth(grid);
-    float pixel = max(change.x, change.y);
+  // "pixel" is the size of one pixel in the grid.
+  float dotIn(vec2 grid, float pixel, float tone) {
     float radius = sqrt(clamp(tone, 0.0, 1.0)) * 0.62;
     float softEdge = 0.75 * pixel;
     float dot = 1.0 - smoothstep(radius - softEdge, radius + softEdge, length(fract(grid) - 0.5));
@@ -42,8 +41,8 @@ const dotFunction = /* glsl */ `
   }
 `;
 
-// Prints the dots on a surface from the front, the side and the top, and uses
-// whichever faces the surface best.
+// Prints the dots on a surface from the front, the side or the top, whichever
+// faces the surface best. Only one of them is worked out, which keeps it fast.
 const surfaceVertex = /* glsl */ `
   dotPlace = position;
   #ifdef USE_INSTANCING
@@ -56,12 +55,22 @@ const surfaceDots = /* glsl */ `
   ${dotFunction}
 
   float halftoneDot(float tone, float size) {
-    vec3 facing = pow(abs(normalize(cross(dFdx(dotPlace), dFdy(dotPlace)))), vec3(12.0));
-    facing /= facing.x + facing.y + facing.z;
-    vec3 place = dotPlace / size;
-    return facing.x * dotIn(slant * place.zy, tone)
-      + facing.y * dotIn(slant * place.xz, tone)
-      + facing.z * dotIn(slant * place.xy, tone);
+    vec3 right = dFdx(dotPlace);
+    vec3 up = dFdy(dotPlace);
+    // Not quite equal, so slopes of exactly 45 degrees do not flicker between two
+    vec3 facing = abs(cross(right, up)) * vec3(1.0, 1.1, 0.9);
+    mat2 change = mat2(right.xy, up.xy);
+    vec2 place = dotPlace.xy;
+    if (facing.y >= facing.x && facing.y >= facing.z) {
+      change = mat2(right.xz, up.xz);
+      place = dotPlace.xz;
+    } else if (facing.x >= facing.z) {
+      change = mat2(right.zy, up.zy);
+      place = dotPlace.zy;
+    }
+    change = slant * change;
+    vec2 pixel = (abs(change[0]) + abs(change[1])) / size;
+    return dotIn(slant * place / size, max(pixel.x, pixel.y), tone);
   }
 
   // Lets a surface break up into dots. 0 is gone, 1 is whole.
@@ -72,34 +81,30 @@ const surfaceDots = /* glsl */ `
 
 // A matte surface whose shade is drawn as dots.
 // The scene's one light must have an intensity of Math.PI.
-// "fade" lists two heights. Below the first the surface is gone, above the
-// second it is whole, and in between it breaks up into dots.
+// "fade" lists two heights in the shape. Below the first the surface is gone,
+// above the second it is whole, and in between it breaks up into dots.
 export function halftoneMaterial({ fade, ...options } = {}) {
   const material = new MeshLambertMaterial(options);
-  if (fade) material.alphaToCoverage = true;
+  if (fade) {
+    material.alphaToCoverage = true;
+    material.defines = { FADE: '' };
+  }
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.dotSize = halftone.dotSize;
     shader.uniforms.ink = halftone.ink;
+    shader.uniforms.fade = { value: fade };
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 dotPlace;')
       .replace('#include <project_vertex>', `#include <project_vertex>\n${surfaceVertex}`);
-    if (fade) {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying float height;')
-        .replace(
-          '#include <project_vertex>',
-          '#include <project_vertex>\nheight = (modelMatrix * vec4(transformed, 1.0)).y;',
-        );
-    }
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
         uniform float ink;
-        ${fade ? 'varying float height;' : ''}
+        uniform vec2 fade;
         ${surfaceDots}`,
       )
       .replace(
@@ -107,22 +112,19 @@ export function halftoneMaterial({ fade, ...options } = {}) {
         `float lit = reflectedLight.directDiffuse.g / max(diffuseColor.g, 0.001);
         float shade = 0.72 * (1.0 - smoothstep(0.05, 0.8, lit));
         outgoingLight = diffuseColor.rgb * mix(1.0, ink, halftoneDot(shade, dotSize));
-        ${
-          fade
-            ? `float solid = smoothstep(${fade[0].toFixed(2)}, ${fade[1].toFixed(2)}, height);
-        diffuseColor.a = halftoneFade(solid);
-        if (diffuseColor.a < 0.02) discard;`
-            : ''
-        }
+        #ifdef FADE
+          diffuseColor.a = halftoneFade(smoothstep(fade.x, fade.y, dotPlace.y));
+          if (diffuseColor.a < 0.02) discard;
+        #endif
         #include <opaque_fragment>`,
       );
   };
-  // Materials with different fades need their own shader program.
-  material.customProgramCacheKey = () => `halftone ${fade ?? ''}`;
+  material.customProgramCacheKey = () => 'halftone';
   return material;
 }
 
-// Falling water: streaks of dots that slide along the strip and break up at its end.
+// The strip of water from water.js. The pond has slow rings. After it, streaks of
+// dots slide along the strip, which breaks up into dots at the end of its fall.
 export function waterMaterial() {
   return new ShaderMaterial({
     uniforms: {
@@ -149,10 +151,15 @@ export function waterMaterial() {
       varying vec2 strip;
       ${surfaceDots}
       void main() {
+        float flow = smoothstep(0.9, 1.7, strip.y);
         float wobble = sin(strip.x * 19.0) * 1.3 + sin(strip.x * 43.0) * 0.6;
-        float streaks = 0.5 + 0.5 * sin(strip.y * 26.0 - time * 5.0 + wobble);
-        vec3 color = mix(water, waterDots, halftoneDot(streaks * 0.6, dotSize));
-        float solid = 1.0 - smoothstep(0.6, 1.0, strip.y);
+        float streaks = 0.5 + 0.5 * sin(strip.y * 3.4 - time * 5.0 + wobble);
+        float fromMiddle = length(vec2(strip.x * 2.0 - 1.0, strip.y * 1.8 - 1.0));
+        float rings = 0.5 + 0.5 * sin(fromMiddle * 12.0 - time);
+        float dots = halftoneDot(mix(0.3 * rings, 0.6 * streaks, flow), dotSize);
+        // The pond is grayer, so it does not draw the eye away from the board
+        vec3 color = mix(water, waterDots, mix(0.55 - 0.3 * dots, dots, flow));
+        float solid = 1.0 - smoothstep(4.4, 7.4, strip.y);
         float alpha = halftoneFade(solid);
         if (alpha < 0.02) discard;
         gl_FragColor = vec4(color, alpha);
@@ -201,9 +208,11 @@ export function createSky() {
       void main() {
         float tone = 0.05 + glow * (1.0 - smoothstep(0.0, 1.25, length(screen - vec2(0.0, 0.15))));
         tone += 0.05 * sin(screen.x * 5.0 + time * 0.4) * sin(screen.y * 4.0 - time * 0.3);
+        // Kept small, so the board and the pieces stand out from the sky
+        tone *= 0.6;
         vec2 place = (gl_FragCoord.xy - center) / dotSize;
         place = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * place + shift;
-        gl_FragColor = vec4(mix(sky, skyDots, dotIn(slant * place, tone)), 1.0);
+        gl_FragColor = vec4(mix(sky, skyDots, dotIn(slant * place, 1.0 / dotSize, tone)), 1.0);
         #include <colorspace_fragment>
       }
     `,
