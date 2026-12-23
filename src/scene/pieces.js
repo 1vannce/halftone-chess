@@ -1,6 +1,8 @@
-// Test pieces: short and chubby, glossy vinyl, with dot eyes.
+// Simple pieces: short and chubby, glossy vinyl, with dot eyes.
 import {
+  BoxGeometry,
   CapsuleGeometry,
+  CylinderGeometry,
   Group,
   LatheGeometry,
   Mesh,
@@ -53,6 +55,27 @@ const shapes = {
       ball(0.07, 0, 0, 0, 12).scale(0.8, 1.7, 0.7).translate(-0.12, 1.05, 0.02),
     ]),
     eyes: eyes(0.92, 0.27, 0.115),
+  }),
+
+  bishop: () => ({
+    body: merge([
+      turned([[0, 0], [0.32, 0], [0.38, 0.07], [0.34, 0.18], [0.21, 0.34], [0.15, 0.52], [0, 0.58]]),
+      turned([[0, 0.48], [0.19, 0.53], [0.255, 0.69], [0.2, 0.89], [0.08, 1.03], [0, 1.06]]),
+      ball(0.075, 0, 1.09, 0, 14),
+    ]),
+    eyes: eyes(0.72, 0.235),
+  }),
+
+  rook: () => ({
+    body: merge([
+      turned([[0, 0], [0.35, 0], [0.4, 0.08], [0.36, 0.2], [0.26, 0.32], [0.23, 0.52], [0, 0.56]]),
+      new CylinderGeometry(0.3, 0.27, 0.34, 28).translate(0, 0.65, 0),
+      // the wall on top, with gaps
+      ...[0, 1, 2, 3, 4].map((i) =>
+        new BoxGeometry(0.17, 0.17, 0.11).translate(0, 0.88, 0.235).rotateY((i / 5) * Math.PI * 2),
+      ),
+    ]),
+    eyes: eyes(0.68, 0.28, 0.1),
   }),
 
   queen: () => ({

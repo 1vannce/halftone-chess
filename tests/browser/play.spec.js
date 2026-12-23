@@ -1,31 +1,15 @@
-// Plays the game in a real browser. The page is served straight from the repo
-// files, so no server is needed.
+// Plays the game on the flat board, as in a browser that has 3D turned off.
 
-import { fileURLToPath } from 'node:url';
+import { PAGE, expect, moves, openSaved, square, startTwoPlayers, test, title } from './page.js';
 
-import { expect, test } from '@playwright/test';
-
-const PAGE = 'http://halftone-chess.test/';
-const root = fileURLToPath(new URL('../../', import.meta.url));
-
-let pageErrors;
-
-test.beforeEach(async ({ context, page }) => {
-  await context.route('**/*', (route) => {
-    const { origin, pathname } = new URL(route.request().url());
-    // Nothing comes from the network, not even the fonts
-    if (`${origin}/` !== PAGE) return route.abort();
-    return route.fulfill({ path: root + (pathname === '/' ? 'index.html' : pathname.slice(1)) });
-  });
-  pageErrors = [];
-  page.on('pageerror', (error) => pageErrors.push(error.message));
-});
-
-test.afterEach(() => expect(pageErrors).toEqual([]));
-
-const square = (page, name) => page.locator(`[data-square="${name}"]`);
-const title = (page) => page.locator('#status-title');
-const moves = (page) => page.locator('#moves span');
+test.beforeEach(({ context }) =>
+  context.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+      return type.startsWith('webgl') ? null : getContext.call(this, type, ...options);
+    };
+  }),
+);
 
 // Clicks through moves written as 'e2e4 e7e5'
 async function play(page, text) {
@@ -33,24 +17,6 @@ async function play(page, text) {
     await square(page, move.slice(0, 2)).click();
     await square(page, move.slice(2, 4)).click();
   }
-}
-
-async function startTwoPlayers(page) {
-  await page.getByRole('button', { name: 'New game' }).click();
-  await page.getByRole('radio', { name: 'A friend here' }).check();
-  await page.getByRole('button', { name: 'Start game' }).click();
-}
-
-// Opens the page with a game that is already under way
-async function openSaved(page, moveList, settings = { mode: 'two-player' }) {
-  await page.addInitScript(
-    (save) => {
-      localStorage.getItem('halftone-chess:game') ??
-        localStorage.setItem('halftone-chess:game', JSON.stringify(save));
-    },
-    { version: 1, settings, moves: moveList.split(' ') },
-  );
-  await page.goto(PAGE);
 }
 
 test('plays moves, survives a reload and goes on', async ({ page }) => {
@@ -242,10 +208,19 @@ test('15 captured pieces fit on a small phone', async ({ page }) => {
 
   await expect(page.locator('#far-player')).toContainText('Computer, medium');
   await expect(page.locator('#far-player .piece')).toHaveCount(15);
-  const extra = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  // Around the flat board and around the 3D board, with any font
+  await expect(square(page, 'e2')).toBeVisible();
+  const extra = await page.evaluate(() =>
+    ['flat', '3d'].flatMap((board) =>
+      ['system-ui', 'monospace'].map((font) => {
+        document.body.dataset.board = board;
+        document.body.style.fontFamily = font;
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }),
+    ),
   );
-  expect(extra).toBe(0);
+  expect(extra).toEqual([0, 0, 0, 0]);
 });
 
 test('works when the browser blocks storage', async ({ page }) => {
