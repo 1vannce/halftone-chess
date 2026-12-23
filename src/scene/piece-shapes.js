@@ -112,11 +112,12 @@ const shapes = {
       turned([[0, 0.36], [0.17, 0.4], [0.245, 0.56], [0.2, 0.74], [0.09, 0.87], [0, 0.9]]),
       ball(0.06, 0, 0.93, 0, 12),
     ],
-    // the top of the hat again, a bit wider and pressed flat
+    // The top of the hat again, a bit wider and pressed flat. From above it slants
+    // the other way than the knight.
     accents: [
       turned([[0, 0.6], [0.24, 0.62], [0.205, 0.75], [0.115, 0.88], [0, 0.915]])
         .scale(0.4, 1, 1.05)
-        .rotateY(0.8),
+        .rotateY(-0.8),
     ],
     head: 0.56,
     eyes: eyes(0.235, 0.36),
