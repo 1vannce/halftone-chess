@@ -1,10 +1,11 @@
-// Every color in the scene. All grays, from black to white.
+// Every color in the scene. All grays, from black to white. The flat board and the
+// page repeat some of them in css/style.css.
 // The white pieces look brighter than their color here, because they shine.
 // "ink" is how dark the halftone dots are, as a share of the surface color.
 export const themes = {
   night: {
     sky: '#050505',
-    skyDots: '#242424',
+    skyDots: '#1c1c1c',
     glow: 0.42,
     grass: '#8c8c8c',
     rock: '#6a6a6a',
@@ -28,7 +29,7 @@ export const themes = {
   },
   day: {
     sky: '#f4f4f2',
-    skyDots: '#d4d4d2',
+    skyDots: '#dededc',
     glow: 0.42,
     grass: '#c9c9c9',
     rock: '#9a9a9a',
@@ -39,8 +40,8 @@ export const themes = {
     waterDots: '#9c9c9c',
     slab: '#4a4a4a',
     coordinates: '#dadada',
-    lightTile: '#c8c8c8',
-    darkTile: '#868686',
+    lightTile: '#bcbcbc',
+    darkTile: '#7c7c7c',
     ink: 0.42,
     whitePiece: '#b9b8b5',
     whiteRim: '#8a8a8a',
