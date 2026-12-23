@@ -20,6 +20,15 @@ test('a steady 60 fps minute passes', () => {
   assert.equal(Math.round(result.average), 60);
 });
 
+test('a steady 30 fps passes, even when it measures just under 30', () => {
+  for (const [fps, passed] of [[30, true], [29.97, true], [29, false]]) {
+    const meter = createFpsMeter({ seconds: 5, warmup: 0 });
+    run(meter, { fps, seconds: 7 });
+    assert.equal(meter.result().done, true);
+    assert.equal(meter.result().passed, passed, `${fps} fps`);
+  }
+});
+
 test('one slow second fails the check', () => {
   const meter = createFpsMeter({ seconds: 5, warmup: 0 });
   let now = run(meter, { fps: 60, seconds: 2 });

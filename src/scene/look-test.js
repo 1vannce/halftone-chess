@@ -17,6 +17,9 @@ import { createIsland } from './island.js';
 import { createPieces } from './pieces.js';
 import { themes } from './themes.js';
 
+const FONTS =
+  'https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@500&display=swap';
+
 const DETAIL = {
   high: { maxPixelRatio: 2, shadowSize: 1024 },
   low: { maxPixelRatio: 1, shadowSize: 512 },
@@ -44,6 +47,14 @@ const fpsText = document.querySelector('#fps');
 const checkText = document.querySelector('#check');
 const infoText = document.querySelector('#info');
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Added from here, not in the HTML, so a slow font server cannot hold up the scene.
+function loadFonts() {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = FONTS;
+  document.head.append(link);
+}
 
 // Soft white panels in a dark room. The vinyl pieces reflect them.
 function createReflections(renderer) {
@@ -194,6 +205,7 @@ function start() {
   });
 }
 
+loadFonts();
 try {
   start();
 } catch (error) {

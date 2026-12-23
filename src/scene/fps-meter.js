@@ -1,5 +1,6 @@
 // Counts frames per second and runs a one-minute speed check.
-// The check passes when every full second reaches the goal.
+// The check passes when every full second reaches the goal, in whole frames.
+// Screens that run at 30 often measure 29.97, so the speed is rounded first.
 export function createFpsMeter({ seconds = 60, goal = 30, warmup = 2 } = {}) {
   let last;
   let elapsed;
@@ -49,7 +50,7 @@ export function createFpsMeter({ seconds = 60, goal = 30, warmup = 2 } = {}) {
       lowest: history.length ? lowest : 0,
       secondsLeft: seconds - history.length,
       done,
-      passed: done && lowest >= goal,
+      passed: done && Math.round(lowest) >= goal,
     };
   }
 
