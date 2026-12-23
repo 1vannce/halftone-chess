@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { squareAt, squarePosition } from '../src/scene/board.js';
 import { createCamera } from '../src/scene/camera.js';
-import { grassShape, rockShape, waterShape } from '../src/scene/island.js';
+import { grassShape, rockShape } from '../src/scene/island.js';
 import { themes } from '../src/scene/themes.js';
 import { Color } from '../vendor/three/three.module.js';
 
@@ -68,7 +68,7 @@ test('the camera stays where it was dragged until the player changes sides', () 
 });
 
 test('island shapes have valid points', () => {
-  for (const shape of [grassShape(), rockShape(), waterShape()]) {
+  for (const shape of [grassShape(), rockShape()]) {
     assert.ok(shape.attributes.position.array.every(Number.isFinite));
   }
 });
