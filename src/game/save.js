@@ -28,6 +28,7 @@ export function fromSave(save) {
       });
       if (!played) return null;
     }
+    game.isRestored = true;
     return game;
   } catch {
     return null;

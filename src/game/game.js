@@ -24,6 +24,8 @@ export class Game {
   #settings;
   #moves = [];
   #positions = [];
+  // True for a game that comes from a save, see save.js
+  isRestored = false;
 
   // To restart, pass the old game's settings: new Game(game.settings)
   constructor(settings = {}) {
