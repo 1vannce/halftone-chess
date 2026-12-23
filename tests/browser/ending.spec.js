@@ -89,7 +89,7 @@ test.describe('on the flat board', () => {
     for (const [width, height] of [[320, 568], [390, 844], [640, 360], [844, 390], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       // Fonts differ from computer to computer
-      for (const font of ['system-ui', 'monospace']) {
+      for (const font of ['system-ui', 'DejaVu Sans', 'monospace']) {
         await page.evaluate((name) => (document.body.style.fontFamily = name), font);
         const box = await page.locator('#ending .word').boundingBox();
         expect(box.x, `${font} at ${width}`).toBeGreaterThanOrEqual(0);
