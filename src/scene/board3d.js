@@ -3,8 +3,10 @@
 // serves the keyboard and screen readers, so both boards always agree.
 import { Plane, Raycaster, Vector2, Vector3 } from '../../vendor/three/three.module.js';
 import { PIECE_NAMES } from '../board2d/pieces.js';
+import { showIntro } from '../ui/intro.js';
 import { squareAt, squarePosition } from './board.js';
 import { createCamera } from './camera.js';
+import { INTRO_TIME, dropPieces, swingCamera } from './intro.js';
 import { ON_TOP, createMarks } from './marks.js';
 import { createMotion } from './motion.js';
 import { createStage } from './stage.js';
@@ -51,6 +53,8 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   let started = false;
   let shown = { fen: null, moves: 0 };
   let isFlipped = false;
+  let isStarted = true; // see Game, a new player's first game is not started yet
+  let intro = null; // { start, end } while the intro plays
 
   // With reduced motion nothing moves by itself, so a picture is drawn only
   // after a change. Without it, every frame is drawn.
@@ -105,6 +109,9 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   // Call after every change to the game, once the flat board is up to date.
   // "flipped" means the player sits at Black's side.
   function update({ game, flipped }) {
+    // Before a hop starts, so the two never move the same piece
+    intro?.end();
+    isStarted = game.isStarted;
     isFlipped = flipped;
     if (!started) orbit.sitAt(flipped, { jump: true });
     drawPieces(game);
@@ -157,6 +164,33 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     draw();
   }
 
+  // Only for a new player, and not when they already chose something on the flat
+  // board while 3D was loading
+  function startIntro() {
+    const isBusy = document.querySelector('dialog[open], [aria-selected="true"]');
+    if (isStarted || isBusy || calmMotion.matches) return;
+    const end = showIntro(INTRO_TIME, () => {
+      intro = null;
+      dropPieces(stage.pieces.object.children, INTRO_TIME);
+      shadowsChanged = true;
+      redraw();
+    });
+    intro = { start: performance.now(), end };
+  }
+
+  function drawIntro(view, now) {
+    const time = calmMotion.matches ? INTRO_TIME : (now - intro.start) / 1000;
+    shadowsChanged = true;
+    try {
+      dropPieces(stage.pieces.object.children, time);
+      return swingCamera(orbit.camera, view, time);
+    } catch (error) {
+      console.warn('The intro stopped early.', error);
+      intro.end();
+      return view;
+    }
+  }
+
   let lastFrame = 0;
   let wasCalm = false;
   function draw(now = lastFrame) {
@@ -173,11 +207,12 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     if (motion.update(seconds)) shadowsChanged = true;
     // The camera waits for the landing, so both players see the move
     if (!motion.isFlying()) orbit.sitAt(isFlipped);
-    const view = orbit.update(seconds);
+    let view = orbit.update(seconds);
     if (view.side !== facing) {
       facing = view.side;
       turnPieces();
     }
+    if (intro) view = drawIntro(view, now);
     // Three.js makes a new shadowMap after the graphics were lost, so ask for it here
     if (shadowsChanged) stage.renderer.shadowMap.needsUpdate = true;
     shadowsChanged = false;
@@ -198,7 +233,10 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   for (const type of ['pointermove', 'wheel']) canvas.addEventListener(type, redraw);
   document.fonts.addEventListener('loadingdone', redraw);
 
-  canvas.addEventListener('webglcontextlost', onLost);
+  canvas.addEventListener('webglcontextlost', () => {
+    intro?.end();
+    onLost();
+  });
   canvas.addEventListener('webglcontextrestored', () => {
     stage.restore();
     shadowsChanged = true;
@@ -213,6 +251,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     observer.observe(flatBoard);
+    startIntro();
     stage.renderer.setAnimationLoop(draw);
   }
 

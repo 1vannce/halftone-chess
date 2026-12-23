@@ -48,12 +48,10 @@ export async function openSaved(page, moveList, settings = { mode: 'two-player' 
   await page.goto(PAGE);
 }
 
-// Opens a saved game in 3D with a clock that the test moves, so a slow computer does
-// not change the result. The pieces are then in window.pieces.
-export async function startOnClock(page, moveList) {
-  await page.clock.install();
+// Puts the group that holds the 3D pieces in window.pieces. Call before opening the page.
+export async function keepPieces(page) {
   await page.route('**/board3d.js', async (route) => {
-    // Keeps the group that holds the pieces, before the 3D board makes it
+    // Before the 3D board makes the group
     await page.evaluate(async () => {
       const { Group } = await import('/vendor/three/three.module.js');
       const { add } = Group.prototype;
@@ -64,6 +62,13 @@ export async function startOnClock(page, moveList) {
     });
     await route.fallback();
   });
+}
+
+// Opens a saved game in 3D with a clock that the test moves, so a slow computer does
+// not change the result. The pieces are then in window.pieces.
+export async function startOnClock(page, moveList) {
+  await page.clock.install();
+  await keepPieces(page);
   await openSaved(page, moveList);
   await expect(page.locator('#scene')).toBeVisible({ timeout: 30_000 });
   await page.clock.pauseAt(Date.now() + 60_000);

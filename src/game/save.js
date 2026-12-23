@@ -28,6 +28,7 @@ export function fromSave(save) {
       });
       if (!played) return null;
     }
+    game.isStarted = true;
     return game;
   } catch {
     return null;
@@ -37,6 +38,7 @@ export function fromSave(save) {
 // Call after every move, undo and restart. Returns false if the browser blocks
 // storage or it is full. The game carries on without a save.
 export function saveGame(game, storage = browserStorage()) {
+  game.isStarted = true;
   try {
     storage.setItem(KEY, JSON.stringify(toSave(game)));
     return true;
