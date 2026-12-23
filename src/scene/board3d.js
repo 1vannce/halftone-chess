@@ -40,6 +40,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   let facing = 0; // the side that the pieces look at
   let marksChanged = true;
   let started = false;
+  let movesShown = 0;
 
   // With reduced motion nothing moves by itself, so a picture is drawn only
   // after a change. Without it, every frame is drawn.
@@ -49,12 +50,20 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   };
 
   function drawPieces(game) {
+    // The others watch a piece that has just moved. After a load, an undo or a
+    // new game they look at nobody.
+    const { moves } = game;
+    const movedTo = started && moves.length > movesShown && moves.at(-1).to;
+    movesShown = moves.length;
+    let moved = null;
     stage.pieces.object.clear();
     for (const { square, type, color } of game.pieces) {
       const side = color === 'w' ? 'white' : 'black';
       const piece = stage.pieces.add(side, PIECE_NAMES[type], squarePosition(square));
       piece.userData = { square, type };
+      if (square === movedTo) moved = piece;
     }
+    stage.pieces.watch(moved);
     turnPieces();
     redraw();
   }
@@ -132,9 +141,12 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   }
 
   let lastFrame = 0;
+  let wasCalm = false;
   function draw(now = lastFrame) {
     const calm = calmMotion.matches;
-    if (calm && !pictureChanged) return;
+    // Draw once more when motion is switched off, so nothing stops halfway
+    if (calm && wasCalm && !pictureChanged) return;
+    wasCalm = calm;
     pictureChanged = false;
     if (marksChanged) drawMarks();
     marksChanged = false;
@@ -149,7 +161,9 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     // Three.js makes a new shadowMap after the graphics were lost, so ask for it here
     if (shadowsChanged) stage.renderer.shadowMap.needsUpdate = true;
     shadowsChanged = false;
-    stage.render(calm ? 0 : now / 1000, view);
+    const time = calm ? 0 : now / 1000;
+    stage.pieces.update(time);
+    stage.render(time, view);
   }
 
   const marksChange = () => {
