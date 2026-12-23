@@ -44,14 +44,26 @@ export function createBoard() {
   const light = new InstancedMesh(tile, materials.lightTile, 32);
   const dark = new InstancedMesh(tile, materials.darkTile, 32);
   const place = new Matrix4();
-  let lightCount = 0;
-  let darkCount = 0;
+  const tiles = {};
+
+  // Pushes a tile down by this much. 0 puts it back. The slab is so close under
+  // the tile that a dip hardly shows, so the tile also gets smaller.
+  function sink(square, depth) {
+    const { x, z } = squarePosition(square);
+    const { color, index } = tiles[square];
+    const size = 1 - 3 * depth;
+    color.setMatrixAt(index, place.makeScale(size, 1, size).setPosition(x, -depth, z));
+    color.instanceMatrix.needsUpdate = true;
+  }
+
   for (let file = 0; file < 8; file += 1) {
     for (let rank = 0; rank < 8; rank += 1) {
-      place.makeTranslation(file - 3.5, 0, 3.5 - rank);
+      const square = squareAt({ x: file - 3.5, z: 3.5 - rank });
       // a1 is dark
-      if ((file + rank) % 2 === 0) dark.setMatrixAt(darkCount++, place);
-      else light.setMatrixAt(lightCount++, place);
+      const isDark = (file + rank) % 2 === 0;
+      // Each row of a color has 4 tiles
+      tiles[square] = { color: isDark ? dark : light, index: rank * 4 + Math.floor(file / 2) };
+      sink(square, 0);
     }
   }
   light.receiveShadow = true;
@@ -67,5 +79,5 @@ export function createBoard() {
     for (const [name, material] of Object.entries(materials)) material.color.set(theme[name]);
   }
 
-  return { object: board, applyTheme };
+  return { object: board, sink, applyTheme };
 }

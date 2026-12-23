@@ -855,3 +855,21 @@ body[data-board='3d'] {
     clip-path: inset(50%);
   }
 }
+
+/* A small phone on its side: the pill bar moves left, so it does not cover the camera buttons */
+@media (min-width: 640px) and (max-width: 759px) and (orientation: landscape) {
+  body[data-board='3d'] {
+    h1 {
+      font-size: 14px;
+    }
+
+    nav {
+      left: 140px;
+      transform: none;
+    }
+
+    nav button:not(.icon) {
+      padding: 0 12px;
+    }
+  }
+}

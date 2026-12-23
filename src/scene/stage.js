@@ -10,6 +10,7 @@ import {
   WebGLRenderer,
 } from '../../vendor/three/three.module.js';
 import { createBoard } from './board.js';
+import { createBurst } from './burst.js';
 import { createSky, halftone, setDotSize } from './halftone.js';
 import { createIsland } from './island.js';
 import { createPieces } from './pieces.js';
@@ -61,7 +62,8 @@ export function createStage(canvas, orbit) {
   const island = createIsland();
   const board = createBoard();
   const pieces = createPieces();
-  scene.add(sky.object, island.object, board.object, pieces.object);
+  const burst = createBurst();
+  scene.add(sky.object, island.object, board.object, pieces.object, burst.object);
 
   function applyTheme(name) {
     const theme = themes[name];
@@ -102,5 +104,5 @@ export function createStage(canvas, orbit) {
     scene.environment = createReflections(renderer);
   }
 
-  return { renderer, scene, light, pieces, applyTheme, resize, render, restore };
+  return { renderer, scene, light, board, pieces, burst, applyTheme, resize, render, restore };
 }

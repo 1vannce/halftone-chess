@@ -74,16 +74,26 @@ export function createPieces() {
   };
   const built = {};
 
-  function add(side, kind, { x, z }, turn = 0) {
+  // Turns a piece into another kind, for a pawn that gets promoted
+  function setKind(piece, kind) {
     const shape = (built[kind] ??= pieceShape(kind));
-    const piece = new Group();
-    const body = new Mesh(shape.body, sides[side].material);
-    body.castShadow = true;
-    const eyes = new Mesh(shape.eyes, sides[side].eyes);
+    const [body, eyes] = piece.children;
+    body.geometry = shape.body;
+    eyes.geometry = shape.eyes;
     eyes.position.y = shape.head;
+    Object.assign(eyes.userData, { turn: shape.turn, nod: shape.nod });
+  }
+
+  function add(side, kind, { x, z }, turn = 0) {
+    const piece = new Group();
+    const body = new Mesh(undefined, sides[side].material);
+    body.castShadow = true;
+    const eyes = new Mesh(undefined, sides[side].eyes);
     eyes.rotation.order = 'YXZ';
-    eyes.userData = { turn: shape.turn, nod: shape.nod };
+    // Where the piece belongs. It keeps its blinking rhythm while it hops.
+    eyes.userData.home = { x, z };
     piece.add(body, eyes);
+    setKind(piece, kind);
     piece.position.set(x, 0, z);
     piece.rotation.y = turn;
     pieces.add(piece);
@@ -118,14 +128,14 @@ export function createPieces() {
 
     for (const piece of pieces.children) {
       const eyes = piece.children[1];
-      const { turn, nod } = eyes.userData;
+      const { turn, nod, home } = eyes.userData;
       const x = target.x - piece.position.x;
       const z = target.z - piece.position.z;
       const angle = piece === watched ? 0 : Math.atan2(x, z) - piece.rotation.y;
       eyes.rotation.y = interest * turn * glance(angle);
       // Up at the player, or level at the other pieces
       eyes.rotation.x = -nod * (1 - interest);
-      eyes.scale.y = eyesOpen(time, piece.position);
+      eyes.scale.y = eyesOpen(time, home);
     }
   }
 
@@ -140,5 +150,5 @@ export function createPieces() {
     }
   }
 
-  return { object: pieces, add, watch, update, applyTheme };
+  return { object: pieces, add, setKind, watch, update, applyTheme };
 }

@@ -174,3 +174,15 @@ test('the flat board takes over when the browser takes 3D away', async ({ page }
   await tap(page, 'd4', { flipped: true });
   await expect(moves(page)).toHaveText(['e4', 'e5', 'd4', 'exd4']);
 });
+
+test('the pill bar does not cover the camera buttons on a phone on its side', async ({ page }) => {
+  await page.goto(PAGE);
+  await ready(page);
+  const boxOf = (selector) => page.locator(selector).boundingBox();
+  for (const width of [640, 667, 735, 759, 760, 860]) {
+    await page.setViewportSize({ width, height: 360 });
+    const [name, bar, camera] = await Promise.all(['h1', 'nav', '#camera'].map(boxOf));
+    expect(name.x + name.width, `name at ${width}`).toBeLessThanOrEqual(bar.x);
+    expect(bar.x + bar.width, `bar at ${width}`).toBeLessThanOrEqual(camera.x);
+  }
+});
