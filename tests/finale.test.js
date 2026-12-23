@@ -89,6 +89,17 @@ test('a king in check shivers and stands straight again', () => {
   assert.deepEqual(log, []);
 });
 
+test('a check with reduced motion, or when it is switched on halfway, leaves the king still', () => {
+  for (const wait of [0, 0.2]) {
+    const { king, finale, run, rays } = setUp('check');
+    run(wait);
+    finale.update(Infinity, true);
+    assert.deepEqual(king.position.toArray(), [HOME.x, 0, HOME.z]);
+    assert.ok(Math.abs(king.rotation.z) < 1e-9);
+    assert.equal(rays(), 1);
+  }
+});
+
 test('a falling king stays above the board and ends on its own tile', () => {
   const { king } = setUp('checkmate');
   const point = new Vector3();

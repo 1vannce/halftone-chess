@@ -1024,6 +1024,9 @@ nav {
   /* An outline, so the word can be read on top of the board */
   -webkit-text-stroke: 0.12em var(--background);
   paint-order: stroke fill;
+  /* A tap on the word closes it, and does not reach what it hides */
+  padding: 0 0.06em;
+  pointer-events: auto;
 }
 
 #ending .detail {
@@ -1034,6 +1037,7 @@ nav {
   background: var(--background);
   font-weight: 500;
   text-align: center;
+  pointer-events: auto;
 }
 
 @media (orientation: portrait) {
@@ -1053,6 +1057,13 @@ nav {
 
   #ending .detail {
     display: none;
+  }
+}
+
+/* A smaller one still has the pill bar at the bottom */
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 639px) {
+  #ending {
+    padding-bottom: 80px;
   }
 }
 

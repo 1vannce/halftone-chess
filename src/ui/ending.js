@@ -1,10 +1,12 @@
 // The big word when a game ends: "Checkmate" or "Draw". It goes away by itself, or
-// at the next tap or key. It never catches a tap, so everything under it still works.
+// at the next tap or key. A tap on the word only closes it. A tap next to it also does
+// what it always does, such as pressing "Play again".
 // Screen readers already hear the result, and the status panel keeps showing it.
 
 import { statusWords } from './words.js';
 
 const SHOW_TIME = 3200; // ms, the same as the animation in css/style.css
+const LIFT_TIME = 400; // ms, a click comes well within this after the finger lifts
 
 let isOver = true; // so a finished game that was just loaded shows no word
 let isHeld = false;
@@ -56,8 +58,31 @@ function show({ title, detail }) {
 
   const listeners = new AbortController();
   const options = { capture: true, signal: listeners.signal };
-  const timer = setTimeout(() => remove(), SHOW_TIME);
-  document.addEventListener('pointerdown', () => remove(), options);
+  let timer = setTimeout(() => remove(), SHOW_TIME);
+  const isOnWord = ({ target }) => ending.contains(target);
+  // After a tap on the word it stays until the click is over, or that click would
+  // reach what is under it. A drag or a long press ends without a click.
+  let isPressed = false;
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!isOnWord(event)) return remove();
+      isPressed = true;
+      clearTimeout(timer);
+    },
+    options,
+  );
+  for (const type of ['pointerup', 'pointercancel']) {
+    document.addEventListener(
+      type,
+      () => {
+        if (isPressed) timer = setTimeout(() => remove(), LIFT_TIME);
+        isPressed = false;
+      },
+      options,
+    );
+  }
+  ending.addEventListener('click', () => remove());
   // The key of the last move may still be held down
   document.addEventListener('keydown', ({ repeat }) => repeat || remove(), options);
   remove = () => {

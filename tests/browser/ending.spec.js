@@ -17,6 +17,8 @@ const ENDINGS = {
   'checkmate by a capture with promotion': ['k7/8/8/8/8/8/p4PPP/1N4K1 b - - 0 1', '', 'a2b1Rook', MATE, 'Black wins.'],
   'checkmate by en passant for White': ['3rkr2/3p1p2/8/4P3/8/7B/8/4R1K1 b - - 0 1', 'd7d5', 'e5d6', MATE, 'White wins.'],
   'checkmate by en passant for Black': ['4r1k1/8/7b/8/4p3/8/3P1P2/3RKR2 w - - 0 1', 'd2d4', 'e4d3', MATE, 'Black wins.'],
+  'checkmate by castling on the king side': ['5k2/R7/8/1B6/2B5/8/8/4K2R w K - 0 1', '', 'e1g1', MATE, 'White wins.'],
+  'checkmate by castling on the queen side': ['r3k3/8/8/6b1/1b6/8/7r/3K4 b q - 0 1', '', 'e8c8', MATE, 'Black wins.'],
   stalemate: ['7k/5K2/8/8/8/8/6Q1/8 w - - 0 1', '', 'g2g6', DRAW, 'Stalemate. Black has no legal move and is not in check.'],
   'the same position three times': [START, 'g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1', 'f6g8', DRAW, 'The same position came up three times.'],
   'the 50-move rule': ['7k/8/8/8/8/8/R7/K7 w - - 99 60', '', 'a2b2', DRAW, '50 moves by each side with no capture or pawn move.'],
@@ -60,7 +62,7 @@ test.describe('on the flat board', () => {
     });
   }
 
-  test('the big word never blocks a button, and goes away at a tap or a key', async ({ page }) => {
+  test('the buttons work while the big word shows, and a key closes it', async ({ page }) => {
     await page.clock.install();
     await openSaved(page, 'f2f3 e7e5 g2g4', { mode: 'two-player' });
     const undo = page.getByRole('button', { name: 'Undo' });
@@ -82,11 +84,53 @@ test.describe('on the flat board', () => {
     await expect(moves(page)).toHaveCount(0);
   });
 
+  for (const hasTouch of [false, true]) {
+    test.describe(hasTouch ? 'with a finger' : 'with a mouse', () => {
+      test.use({ hasTouch, viewport: { width: 1280, height: 800 } });
+
+      test('a tap on the big word only closes it', async ({ page }) => {
+        await page.clock.install();
+        await openSaved(page, 'f2f3 e7e5 g2g4', { mode: 'two-player' });
+        const turnBoard = page.locator('#turn-board');
+        await playLast(page, 'd8h4');
+        await expect(word(page)).toBeVisible();
+        // With the panels as they sit around the 3D board, the word covers the switch
+        await page.evaluate(() => (document.body.dataset.board = '3d'));
+        const box = await turnBoard.boundingBox();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        const isCovered = ([left, top]) =>
+          Boolean(document.elementFromPoint(left, top).closest('#ending'));
+        expect(await page.evaluate(isCovered, [x, y])).toBe(true);
+        const tap = () => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+
+        await tap();
+        await expect(word(page)).toHaveCount(0);
+        await expect(turnBoard).toBeChecked();
+        await tap();
+        await expect(turnBoard).not.toBeChecked();
+
+        // The word stays under a finger, also when its time is up, and goes after it lifts
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await playLast(page, 'd8h4');
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.clock.fastForward(5000);
+        await expect(word(page)).toHaveCount(1);
+        await page.mouse.move(x, y + 300);
+        await page.mouse.up();
+        await page.clock.fastForward(500);
+        await expect(word(page)).toHaveCount(0);
+        await expect(turnBoard).not.toBeChecked();
+      });
+    });
+  }
+
   test('the big word fits on every screen, and never on top of Play again', async ({ page }) => {
     await page.clock.install();
     await openSaved(page, 'f2f3 e7e5 g2g4', { mode: 'two-player' });
     await playLast(page, 'd8h4');
-    for (const [width, height] of [[320, 568], [390, 844], [640, 360], [844, 390], [1280, 800]]) {
+    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [640, 360], [844, 390], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       // Fonts differ from computer to computer
       for (const font of ['system-ui', 'DejaVu Sans', 'monospace']) {
@@ -99,6 +143,9 @@ test.describe('on the flat board', () => {
         const button = await playAgain(page).boundingBox();
         const big = await page.locator('#ending .word').boundingBox();
         expect(button.y + button.height, `${font} at ${width}`).toBeLessThanOrEqual(big.y);
+        const bar = await page.locator('nav').boundingBox();
+        const isApart = bar.y >= big.y + big.height || bar.y + bar.height <= big.y;
+        expect(isApart, `bar, ${font} at ${width}`).toBe(true);
       }
     }
   });
@@ -246,6 +293,14 @@ test.describe('on the 3D board', () => {
 
   test.describe('with reduced motion', () => {
     test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+    test('a king in check stands still', async ({ page }) => {
+      await startOnClock(page, 'e2e4 f7f6');
+      await playLast(page, 'd1h5');
+      await run(page, 300);
+      await expect(status(page)).toHaveText('Black is in check.');
+      expect((await scene(page)).king).toBe('standing');
+    });
 
     test('the king lies down at once and the word stands still', async ({ page }) => {
       await startOnClock(page, BEFORE);

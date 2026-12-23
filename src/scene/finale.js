@@ -19,7 +19,9 @@ const { clamp } = MathUtils;
 
 // How far a king in check leans, and how big its rays are
 export function shiverAt(time) {
-  const left = clamp(1 - time / SHIVER, 0, 1);
+  // Also for Infinity, which has no sine
+  if (time >= SHIVER) return { lean: 0, rays: 1 };
+  const left = 1 - time / SHIVER;
   return { lean: 0.16 * left * Math.sin(time * 38), rays: 1 + 0.3 * left * Math.abs(Math.sin(time * 10)) };
 }
 
