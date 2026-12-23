@@ -1,0 +1,645 @@
+/* Colors. The gray board matches the 3D scene, the rest matches the portfolio. */
+body {
+  --background: #050505;
+  --surface: #0b0b0b;
+  --text: #f2f2f2;
+  --quiet: #8a8a8a;
+  --line: rgb(255 255 255 / 10%);
+  --control-line: #6e6e6e;
+  --void-dots: #1c1c1c;
+  --slab: #2b2b2b;
+  --slab-edge: #161616;
+  --slab-text: #b4b4b4;
+  --slab-shadow: #4a4a4a;
+  --light-tile: #b0b0b0;
+  --dark-tile: #555;
+  color-scheme: dark;
+}
+
+body[data-theme='day'] {
+  --background: #f4f4f2;
+  --surface: #fff;
+  --text: #0d0d0d;
+  --quiet: #666;
+  --line: rgb(0 0 0 / 12%);
+  --control-line: #858585;
+  --void-dots: #dededc;
+  --slab: #4a4a4a;
+  --slab-edge: #2e2e2e;
+  --slab-text: #dadada;
+  --slab-shadow: #9a9a98;
+  --light-tile: #c8c8c8;
+  --dark-tile: #868686;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+body {
+  --bar-space: 88px;
+  --board-size: min(100vw - 24px, 560px);
+  min-height: 100dvh;
+  padding: 14px 12px var(--bar-space);
+  background: radial-gradient(circle, var(--void-dots) 1px, transparent 1.4px) 0 0 / 14px 14px
+    var(--background);
+  color: var(--text);
+  font: 15px/1.45 Geist, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  color: var(--quiet);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+/* Buttons */
+
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+nav button,
+dialog button,
+#play-again {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  nav button:hover,
+  dialog button:hover {
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+
+  button.primary:hover {
+    background: color-mix(in srgb, var(--text) 85%, var(--background)) !important;
+  }
+}
+
+nav button.primary,
+dialog button.primary,
+#play-again {
+  background: var(--text);
+  color: var(--background);
+}
+
+button[aria-disabled='true'] {
+  background: none !important;
+  color: var(--quiet);
+  cursor: default;
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* The pill bar, at the bottom on a phone and at the top on a laptop */
+
+nav {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  box-shadow: 0 20px 40px rgb(0 0 0 / 30%);
+  backdrop-filter: blur(12px);
+  transform: translateX(-50%);
+}
+
+nav .icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
+
+.icon svg {
+  width: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+body[data-theme='night'] .moon,
+body[data-theme='day'] .sun {
+  display: none;
+}
+
+/* Page layout */
+
+header,
+main {
+  width: var(--board-size);
+  margin: 0 auto;
+}
+
+#status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+}
+
+#status-title {
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+#status-detail {
+  color: var(--quiet);
+}
+
+#status-detail:empty {
+  display: none;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.player::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--quiet);
+  border-radius: 50%;
+  content: '';
+}
+
+.player.to-move {
+  color: var(--text);
+}
+
+.player.to-move::before {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.name {
+  flex: none;
+  font-weight: 500;
+}
+
+/* The pieces overlap a little, and more when many must fit on a small screen */
+.captured {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: minmax(0, 15px);
+  grid-auto-flow: column;
+  justify-content: end;
+  min-width: 0;
+  padding-right: 7px;
+}
+
+.captured .piece {
+  width: 22px;
+}
+
+#near-player {
+  margin-top: 12px;
+}
+
+#record {
+  margin-top: 12px;
+}
+
+#record h2 {
+  font-size: 15px;
+}
+
+#moves {
+  /* Leaves room for the switch and the pill bar on one phone screen */
+  max-height: max(84px, 100dvh - 100vw - 345px);
+  margin-top: 6px;
+  padding: 0;
+  overflow-y: auto;
+  font: 14px/1.9 'Geist Mono', ui-monospace, monospace;
+  counter-reset: move;
+}
+
+#moves:empty::before {
+  color: var(--quiet);
+  font-family: Geist, system-ui, sans-serif;
+  content: 'No moves yet.';
+}
+
+#moves li {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr;
+  counter-increment: move;
+}
+
+#moves li::before {
+  color: var(--quiet);
+  content: counter(move) '.';
+}
+
+#moves li:last-child span:last-child {
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+#turn-board-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 6px;
+  cursor: pointer;
+}
+
+#turn-board {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border: 1.5px solid var(--control-line);
+  border-radius: 999px;
+  appearance: none;
+  cursor: pointer;
+}
+
+#turn-board::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--control-line);
+  content: '';
+}
+
+#turn-board:checked {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+#turn-board:checked::before {
+  left: 19px;
+  background: var(--background);
+}
+
+/* The board: a thick slab with soft tiles, over a shadow made of dots */
+
+#board {
+  position: relative;
+  display: grid;
+  grid-template: 1fr 20px / 20px 1fr;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 10px 10px 2px 2px;
+  border-radius: 20px;
+  background: var(--slab);
+  box-shadow: 0 8px 0 var(--slab-edge);
+}
+
+#board::before {
+  position: absolute;
+  inset: 40% -10px -34px;
+  z-index: -1;
+  background: radial-gradient(circle, var(--slab-shadow) 2px, transparent 2.5px) 0 0 / 8px 8px;
+  mask-image: radial-gradient(closest-side, #000 60%, transparent);
+  content: '';
+}
+
+.grid {
+  display: grid;
+  grid-area: 1 / 2;
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.grid [role='row'] {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.ranks,
+.files {
+  display: flex;
+  color: var(--slab-text);
+  font: 11px/1 'Geist Mono', ui-monospace, monospace;
+}
+
+.ranks {
+  flex-direction: column;
+}
+
+.files {
+  grid-area: 2 / 2;
+}
+
+.ranks span,
+.files span {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.grid button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 14%;
+  background-color: var(--light-tile);
+}
+
+.grid .dark {
+  background-color: var(--dark-tile);
+}
+
+.piece {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.white {
+  --body: #f4f4f2;
+  --outline: #0d0d0d;
+  --face: #0d0d0d;
+}
+
+.black {
+  --body: #141414;
+  --outline: #e2e2e2;
+  --face: #fff;
+}
+
+.outline {
+  fill: var(--outline);
+  stroke: var(--outline);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.body {
+  fill: var(--body);
+}
+
+.face {
+  fill: var(--face);
+}
+
+.slit {
+  stroke: var(--face);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* What the tiles say. Every mark is black and white, so it shows on any tile. */
+
+.grid .last-move {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 60%) 1.3px, transparent 1.7px);
+  background-size: 6px 6px;
+}
+
+.grid [aria-selected='true'] {
+  box-shadow:
+    inset 0 0 0 3px #f4f4f2,
+    inset 0 0 0 5px #0d0d0d;
+}
+
+.grid .can-move::after {
+  position: absolute;
+  inset: 34%;
+  border: 2px solid #0d0d0d;
+  border-radius: 50%;
+  background: #f4f4f2;
+  content: '';
+}
+
+.grid .can-capture::after {
+  position: absolute;
+  inset: 2%;
+  border: 4px solid #f4f4f2;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px #0d0d0d,
+    inset 0 0 0 1.5px #0d0d0d;
+  content: '';
+}
+
+.grid .in-check {
+  background:
+    radial-gradient(circle, var(--dark-tile) 56%, transparent 57%),
+    repeating-linear-gradient(45deg, #0d0d0d 0 4px, #f4f4f2 4px 8px);
+}
+
+.grid button:focus-visible {
+  z-index: 1;
+  outline: 3px solid #fff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #0d0d0d;
+}
+
+/* Dialogs */
+
+dialog {
+  width: min(400px, 100vw - 24px);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+dialog h2 {
+  font-size: 24px;
+}
+
+fieldset {
+  min-width: 0;
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.choices {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+}
+
+.choices label {
+  position: relative;
+  flex: 1;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 999px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.choices span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.choices input:checked {
+  background: var(--text);
+}
+
+.choices input:checked + span {
+  color: var(--background);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+#promotion-dialog .pieces {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+
+#promotion-dialog .pieces button {
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: var(--dark-tile);
+  color: #fff;
+  font-size: 14px;
+  text-transform: capitalize;
+}
+
+body[data-theme='day'] #promotion-dialog .pieces button {
+  background: var(--light-tile);
+  color: #0d0d0d;
+}
+
+/* Laptop, or a phone on its side: the board on the left, everything else beside it */
+
+@media (min-width: 860px), (min-width: 640px) and (orientation: landscape) {
+  body {
+    --board-size: clamp(280px, 100dvh - 210px, 720px);
+    padding: 20px 24px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    width: auto;
+    height: 58px;
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    color: var(--text);
+    font-size: 16px;
+  }
+
+  nav {
+    top: 20px;
+    bottom: auto;
+  }
+
+  main {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / var(--board-size) minmax(0, 300px);
+    gap: 0 clamp(24px, 4vw, 48px);
+    justify-content: center;
+    width: auto;
+  }
+
+  #table {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  #status {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    margin-top: 36px;
+  }
+
+  #status-title {
+    font-size: 36px;
+  }
+
+  #record {
+    margin-top: 32px;
+  }
+
+  #moves {
+    max-height: max(180px, var(--board-size) - 260px);
+  }
+}
