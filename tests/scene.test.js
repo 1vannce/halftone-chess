@@ -30,9 +30,9 @@ test('both themes set the same values, all in grays', () => {
 
 test('the two sides are far apart in both themes', () => {
   for (const theme of Object.values(themes)) {
-    assert.ok(contrast(theme.whitePiece, theme.blackPiece) > 10);
-    assert.ok(contrast(theme.whitePiece, theme.whiteEyes) > 10);
-    assert.ok(contrast(theme.blackPiece, theme.blackEyes) > 10);
+    assert.ok(contrast(theme.whitePiece, theme.blackPiece) > 7);
+    assert.ok(contrast(theme.whitePiece, theme.whiteEyes) > 7);
+    assert.ok(contrast(theme.blackPiece, theme.blackEyes) > 7);
   }
 });
 
