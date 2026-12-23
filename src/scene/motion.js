@@ -138,5 +138,13 @@ export function createMotion({ pieces, burst, sink }) {
     return true;
   }
 
-  return { begin, stop, waiting, update, isFlying: () => hops.some(isInAir) };
+  return {
+    begin,
+    stop,
+    waiting,
+    update,
+    isFlying: () => hops.some(isInAir),
+    // Also true while a piece settles after its landing
+    isBusy: () => hops.length > 0,
+  };
 }

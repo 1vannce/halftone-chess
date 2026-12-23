@@ -3,9 +3,12 @@
 // serves the keyboard and screen readers, so both boards always agree.
 import { Plane, Raycaster, Vector2, Vector3 } from '../../vendor/three/three.module.js';
 import { PIECE_NAMES } from '../board2d/pieces.js';
+import { dropEnding, holdEnding, releaseEnding } from '../ui/ending.js';
 import { showIntro } from '../ui/intro.js';
 import { squareAt, squarePosition } from './board.js';
 import { createCamera } from './camera.js';
+import { createFinale } from './finale.js';
+import { halftone } from './halftone.js';
 import { INTRO_TIME, dropPieces, swingCamera } from './intro.js';
 import { ON_TOP, createMarks } from './marks.js';
 import { createMotion } from './motion.js';
@@ -44,6 +47,12 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
       marks.sink(square, depth);
     },
   });
+  const finale = createFinale({
+    burst: stage.burst,
+    sweep: halftone.sweep,
+    growCheck: marks.growCheck,
+    onWord: releaseEnding,
+  });
   // Only the pieces move, so shadows are drawn again only when they do
   stage.renderer.shadowMap.autoUpdate = false;
   let shadowsChanged = true;
@@ -77,14 +86,26 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     const add = ({ square, type, color }) => {
       const side = color === 'w' ? 'white' : 'black';
       const piece = stage.pieces.add(side, PIECE_NAMES[type], squarePosition(square));
-      piece.userData = { square, type };
+      piece.userData = { square, type, color };
       return piece;
     };
     stage.pieces.object.clear();
     const pieces = game.pieces.map(add);
     for (const captured of motion.waiting()) add(captured).userData.captured = true;
+    playFinale(game, pieces, move);
     stage.pieces.watch(pieces.find(({ userData }) => userData.square === move?.to) ?? null);
     turnPieces();
+  }
+
+  // The finale and the check signal start when the move has come to rest
+  function playFinale({ result, inCheck, turn }, pieces, move) {
+    finale.stop();
+    dropEnding();
+    const king = pieces.find(({ userData }) => userData.type === 'k' && userData.color === turn);
+    if (result?.reason === 'checkmate') finale.begin(move ? 'checkmate' : 'lying', king, turn);
+    else if (move && result) finale.begin('draw', king, turn);
+    else if (move && inCheck) finale.begin('check', king, turn);
+    if (move && result) holdEnding();
   }
 
   // All faces look at the player, and turn along when the player changes
@@ -103,6 +124,8 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
         (cell) => cell.dataset.square ?? [],
       );
     }
+    // A piece in the air does not give check yet
+    if (motion.isFlying()) squares['in-check'] = [];
     marks.show(squares);
   }
 
@@ -204,7 +227,9 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     // A long gap, such as a hidden tab, counts as one slow frame
     const seconds = calm ? Infinity : Math.min((now - lastFrame) / 1000, 0.1);
     lastFrame = now;
+    const wasFlying = motion.isFlying();
     if (motion.update(seconds)) shadowsChanged = true;
+    if (wasFlying && !motion.isFlying()) marksChange();
     // The camera waits for the landing, so both players see the move
     if (!motion.isFlying()) orbit.sitAt(isFlipped);
     let view = orbit.update(seconds);
@@ -212,6 +237,9 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
       facing = view.side;
       turnPieces();
     }
+    // After the camera, because the king falls to the right of the player
+    const isStill = !motion.isBusy() && !stage.burst.isBusy();
+    if (finale.update(seconds, isStill)) shadowsChanged = true;
     if (intro) view = drawIntro(view, now);
     // Three.js makes a new shadowMap after the graphics were lost, so ask for it here
     if (shadowsChanged) stage.renderer.shadowMap.needsUpdate = true;

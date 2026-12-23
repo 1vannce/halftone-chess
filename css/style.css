@@ -192,6 +192,11 @@ main {
   color: var(--quiet);
 }
 
+#status.check #status-detail {
+  color: var(--text);
+  font-weight: 600;
+}
+
 #status-detail:empty {
   display: none;
 }
@@ -483,6 +488,27 @@ main {
   outline: 3px solid #fff;
   outline-offset: 0;
   box-shadow: 0 0 0 6px #0d0d0d;
+}
+
+/* The king shivers when a check begins, and lies on its side after a checkmate */
+@media (prefers-reduced-motion: no-preference) {
+  .grid .in-check {
+    animation: shiver 0.12s ease-in-out 4;
+  }
+}
+
+@keyframes shiver {
+  25% {
+    transform: translateX(-4%);
+  }
+
+  75% {
+    transform: translateX(4%);
+  }
+}
+
+body[data-result='checkmate'] .in-check .piece {
+  transform: rotate(90deg);
 }
 
 /* Dialogs */
@@ -964,5 +990,113 @@ nav {
 
   to {
     --intro-dot: 0px;
+  }
+}
+
+/* The end of a game: a big word that comes and goes in dots */
+
+@property --word-dot {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 11px;
+}
+
+#ending {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  /* 11px is enough for the dots to close, so the word is whole */
+  mask: radial-gradient(circle, #000 var(--word-dot), transparent calc(var(--word-dot) + 0.7px)) 50%
+    50% / 14px 14px;
+}
+
+#ending .word {
+  display: flex;
+  font-size: 16.8vw;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  /* An outline, so the word can be read on top of the board */
+  -webkit-text-stroke: 0.12em var(--background);
+  paint-order: stroke fill;
+  /* A tap on the word closes it, and does not reach what it hides */
+  padding: 0 0.06em;
+  pointer-events: auto;
+}
+
+/* Letters catch taps far above and below themselves, so only the box around them does */
+#ending .word span {
+  pointer-events: none;
+}
+
+#ending.closed {
+  opacity: 0;
+}
+
+/* In front of the big word, so it always works */
+#play-again {
+  position: relative;
+  z-index: 1;
+}
+
+#ending .detail {
+  max-width: calc(100vw - 32px);
+  margin-top: 14px;
+  padding: 8px 18px;
+  border-radius: 20px;
+  background: var(--background);
+  font-weight: 500;
+  text-align: center;
+  pointer-events: auto;
+}
+
+@media (orientation: portrait) {
+  #ending .word {
+    flex-direction: column;
+    align-items: center;
+    font-size: 29vw;
+  }
+}
+
+/* A phone on its side: lower, so "Play again" stays in view */
+@media (orientation: landscape) and (max-height: 480px) {
+  #ending {
+    justify-content: flex-end;
+    padding-bottom: 8px;
+  }
+
+  #ending .detail {
+    display: none;
+  }
+}
+
+/* A smaller one still has the pill bar at the bottom */
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 639px) {
+  #ending {
+    padding-bottom: 80px;
+  }
+}
+
+/* As long as SHOW_TIME in src/ui/ending.js */
+@media (prefers-reduced-motion: no-preference) {
+  #ending {
+    animation: word-dots 3.2s linear both;
+  }
+}
+
+@keyframes word-dots {
+  0%,
+  100% {
+    --word-dot: 0px;
+  }
+
+  14%,
+  88% {
+    --word-dot: 11px;
   }
 }

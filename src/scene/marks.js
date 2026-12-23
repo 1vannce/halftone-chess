@@ -78,7 +78,7 @@ export function createMarks() {
           if (onTop) mark.renderOrder = color === 'black' ? 2 : 3;
           const height = layer * 0.002 + (color === 'white' ? 0.001 : 0);
           mark.position.set(x, -z, height);
-          mark.userData = { square, height };
+          mark.userData = { kind, square, height };
           marks.add(mark);
         }
       }
@@ -92,5 +92,12 @@ export function createMarks() {
     }
   }
 
-  return { object: marks, show, sink };
+  // Makes the rays around a king in check bigger or smaller. 1 is their own size.
+  function growCheck(size) {
+    for (const { scale, userData } of marks.children) {
+      if (userData.kind === 'in-check') scale.set(size, size, 1);
+    }
+  }
+
+  return { object: marks, show, sink, growCheck };
 }

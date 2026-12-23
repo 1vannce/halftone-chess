@@ -43,7 +43,7 @@ export async function openSaved(page, moveList, settings = { mode: 'two-player' 
       localStorage.getItem('halftone-chess:game') ??
         localStorage.setItem('halftone-chess:game', JSON.stringify(save));
     },
-    { version: 1, settings, moves: moveList.split(' ') },
+    { version: 1, settings, moves: moveList.split(' ').filter(Boolean) },
   );
   await page.goto(PAGE);
 }
@@ -66,10 +66,10 @@ export async function keepPieces(page) {
 
 // Opens a saved game in 3D with a clock that the test moves, so a slow computer does
 // not change the result. The pieces are then in window.pieces.
-export async function startOnClock(page, moveList) {
+export async function startOnClock(page, moveList, settings) {
   await page.clock.install();
   await keepPieces(page);
-  await openSaved(page, moveList);
+  await openSaved(page, moveList, settings);
   await expect(page.locator('#scene')).toBeVisible({ timeout: 30_000 });
   await page.clock.pauseAt(Date.now() + 60_000);
 }
