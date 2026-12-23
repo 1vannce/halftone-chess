@@ -4,7 +4,7 @@
 // This uses the underscore methods inside chess.js. The public ones also write
 // out move names and full positions, which makes them about 30 times slower.
 // They are safe here because chess.js is a pinned copy in vendor/. After an
-// update, tests/ai/ shows if they changed.
+// update, tests/ai/chess-internals.test.js shows if they changed.
 
 import { evaluate, PIECE_VALUES } from './evaluate.js';
 

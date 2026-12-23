@@ -116,7 +116,7 @@ export function evaluate(chess) {
     const enemy = color === 'w' ? 'b' : 'w';
     const table = material[enemy] <= ENDGAME_MATERIAL ? KING_ENDGAME_BONUS : SQUARE_BONUS.k;
     score[color] += table[tableIndex(chess._kings[color], color)];
-    // A lone king: walk our own king closer, which checkmate needs
+    // The enemy has only pawns left: walk our king closer, to help checkmate
     if (material[enemy] === 0 && material[color] >= PIECE_VALUES.r) {
       score[color] -= 10 * kingDistance(chess._kings);
     }
