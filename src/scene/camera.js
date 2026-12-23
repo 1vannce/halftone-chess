@@ -118,8 +118,12 @@ export function createCamera(element, { reach = BOARD_REACH, onTap } = {}) {
   // A full circle more or less is the same place, so take the nearest one
   const nearest = (angle, from) => angle + CIRCLE * Math.round((from - angle) / CIRCLE);
 
-  // The player sits at White's side, or at Black's when flipped.
+  // The player sits at White's side, or at Black's when flipped. The camera only
+  // turns when that changes, so it stays where the player dragged it.
+  let isFlipped = false;
   function sitAt(flipped, { jump = false } = {}) {
+    if (flipped === isFlipped) return;
+    isFlipped = flipped;
     goal.side = nearest(flipped ? Math.PI : 0, view.side);
     goal.turn = nearest(goal.side, view.turn);
     if (jump) Object.assign(view, goal);

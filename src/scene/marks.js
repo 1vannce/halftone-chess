@@ -35,19 +35,22 @@ function rays() {
   );
 }
 
+const CAPTURE = { black: ring(0.38, 0.49), white: ring(0.4, 0.47) };
+
 // Black is drawn first and white on top of it
 const SHAPES = {
   'last-move': { white: dots() },
   'in-check': { black: ring(0.34, 0.49), white: rays() },
   selected: { black: frame(0.36, 0.46), white: frame(0.38, 0.44) },
   'can-move': { black: new CircleGeometry(0.19, 28), white: new CircleGeometry(0.155, 28) },
-  'can-capture': { black: ring(0.38, 0.49), white: ring(0.4, 0.47) },
+  'can-capture': CAPTURE,
+  'en-passant': CAPTURE,
   focus: { black: frame(0.44, 0.54), white: frame(0.46, 0.52) },
 };
 
-// A tall piece can hide the empty square behind it, so these show through pieces
-const ON_TOP = 'can-move';
-export const TARGET_SIZE = 0.3; // a little more than the dot, to be easy to tap
+// A piece can hide the empty square behind it, so the marks of empty squares show
+// through pieces. The numbers say how far from the middle a tap counts.
+export const ON_TOP = { 'can-move': 0.3, 'en-passant': 0.49 };
 
 const markKinds = Object.keys(SHAPES);
 
@@ -70,7 +73,7 @@ export function createMarks() {
       for (const square of squares[kind] ?? []) {
         const { x, z } = squarePosition(square);
         for (const [color, shape] of Object.entries(SHAPES[kind])) {
-          const onTop = kind === ON_TOP;
+          const onTop = kind in ON_TOP;
           const mark = new Mesh(shape, (onTop ? paintOnTop : paint)[color]);
           if (onTop) mark.renderOrder = color === 'black' ? 2 : 3;
           mark.position.set(x, -z, layer * 0.002 + (color === 'white' ? 0.001 : 0));

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { PIECE_NAMES } from '../src/board2d/pieces.js';
 import { squareAt, squarePosition } from '../src/scene/board.js';
+import { createCamera } from '../src/scene/camera.js';
 import { grassShape, rockShape, waterShape } from '../src/scene/island.js';
 import { pieceKinds, pieceShape } from '../src/scene/pieces.js';
 import { themes } from '../src/scene/themes.js';
@@ -47,6 +48,25 @@ test('a point on the board belongs to one square', () => {
   assert.equal(squareAt({ x: 0.1, z: 0.9 }), 'e4');
   assert.equal(squareAt({ x: 4.1, z: 0 }), null);
   assert.equal(squareAt({ x: 0, z: -4.1 }), null);
+});
+
+test('the camera stays where it was dragged until the player changes sides', () => {
+  const element = Object.assign(new EventTarget(), { setPointerCapture() {} });
+  const point = (type, clientX) =>
+    element.dispatchEvent(
+      Object.assign(new Event(type), { pointerId: 1, button: 0, clientX, clientY: 0 }),
+    );
+  const orbit = createCamera(element);
+  point('pointerdown', 0);
+  point('pointermove', 100);
+  point('pointerup', 100);
+  const { turn } = orbit.update(Infinity);
+  assert.notEqual(turn, 0);
+
+  orbit.sitAt(false);
+  assert.equal(orbit.update(Infinity).turn, turn);
+  orbit.sitAt(true);
+  assert.equal(Math.abs(orbit.update(Infinity).turn), Math.PI);
 });
 
 test('there is a shape for every kind of piece', () => {

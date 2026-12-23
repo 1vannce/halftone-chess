@@ -26,6 +26,8 @@ const board = createBoard(find('board'), { onMove: playerMove, announce });
 
 // The 3D board, or null while it loads and when this browser cannot show it.
 // The flat board then does the work, see CSS for body[data-board].
+// On a fast connection 3D is ready within LOAD_TIME, so the flat board never flashes by.
+const LOAD_TIME = 1000;
 let board3d = null;
 
 const useBoard = (name) => {
@@ -33,6 +35,7 @@ const useBoard = (name) => {
 };
 
 async function load3d() {
+  const slow = setTimeout(() => useBoard('flat'), LOAD_TIME);
   try {
     const { createBoard3d } = await import('./scene/board3d.js');
     board3d = createBoard3d(find('board'), {
@@ -41,11 +44,14 @@ async function load3d() {
     });
     board3d.applyTheme(document.body.dataset.theme);
     show();
+    useBoard('3d');
     board3d.start();
   } catch (error) {
     console.warn('No 3D here, so the flat board is used.', error);
     board3d = null;
     useBoard('flat');
+  } finally {
+    clearTimeout(slow);
   }
 }
 

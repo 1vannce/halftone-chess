@@ -81,6 +81,35 @@ test('dragging turns the camera and never moves a piece', async ({ page }) => {
   await expect(moves(page)).toHaveText(['e4', 'e5', 'd4']);
 });
 
+test('en passant can be tapped behind the pawn it captures', async ({ page }) => {
+  await openSaved(page, 'e2e4 a7a6 e4e5 d7d5');
+  await ready(page);
+  await tap(page, 'e5');
+  await tap(page, 'd6');
+  await expect(moves(page)).toHaveText(['e4', 'a6', 'e5', 'd5', 'exd6']);
+});
+
+test('the flat board fills in while 3D loads slowly', async ({ page }) => {
+  let load;
+  const wait = new Promise((resolve) => {
+    load = resolve;
+  });
+  await page.route('**/board3d.js', async (route) => {
+    await wait;
+    await route.fallback();
+  });
+  await openSaved(page, 'e2e4 e7e5');
+  await square(page, 'd2').click();
+  await square(page, 'd4').click();
+  await expect(moves(page)).toHaveText(['e4', 'e5', 'd4']);
+
+  load();
+  await ready(page);
+  await tap(page, 'e5', { flipped: true });
+  await tap(page, 'd4', { flipped: true });
+  await expect(moves(page)).toHaveText(['e4', 'e5', 'd4', 'exd4']);
+});
+
 test('the keyboard still plays', async ({ page }) => {
   await openSaved(page, 'e2e4 e7e5');
   await ready(page);
@@ -94,11 +123,21 @@ test('the keyboard still plays', async ({ page }) => {
 test('the flat board takes over when the browser takes 3D away', async ({ page }) => {
   await openSaved(page, 'e2e4 e7e5');
   await ready(page);
+  const picture = await page.locator('#scene').screenshot();
   await page.evaluate(() => {
     const context = document.querySelector('#scene').getContext('webgl2');
     window.graphics = context.getExtension('WEBGL_lose_context');
     window.graphics.loseContext();
   });
+  await expect(page.locator('#scene')).toBeHidden();
+  await page.evaluate(() => window.graphics.restoreContext());
+  await ready(page);
+  // Shadows and reflections are back too
+  await expect
+    .poll(async () => picture.equals(await page.locator('#scene').screenshot()))
+    .toBe(true);
+
+  await page.evaluate(() => window.graphics.loseContext());
   await expect(page.locator('#scene')).toBeHidden();
   await square(page, 'd2').click();
   await square(page, 'd4').click();

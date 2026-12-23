@@ -5,7 +5,7 @@ import { Plane, Raycaster, Vector2, Vector3 } from '../../vendor/three/three.mod
 import { PIECE_NAMES } from '../board2d/pieces.js';
 import { squareAt, squarePosition } from './board.js';
 import { createCamera } from './camera.js';
-import { TARGET_SIZE, createMarks } from './marks.js';
+import { ON_TOP, createMarks } from './marks.js';
 import { createStage } from './stage.js';
 
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,7 +16,8 @@ const MARKS = {
   'in-check': '.in-check',
   selected: '[aria-selected="true"]',
   'can-move': '.can-move',
-  'can-capture': '.can-capture',
+  'can-capture': '.can-capture:has(.piece)',
+  'en-passant': '.can-capture:not(:has(.piece))',
   focus: ':focus-visible',
 };
 
@@ -34,8 +35,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   stage.scene.add(marks.object);
   // Only the pieces move, so shadows are drawn again only when they do. That
   // takes two frames, because Three.js loses the very first shadow drawing.
-  const { shadowMap } = stage.renderer;
-  shadowMap.autoUpdate = false;
+  stage.renderer.shadowMap.autoUpdate = false;
   let shadowFrames = 2;
 
   let facing = 0; // the side that the pieces look at
@@ -91,16 +91,19 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
 
   const cellOf = (square) => flatBoard.querySelector(`[data-square="${square}"]`);
 
-  // The piece or the tile under a finger. The dot of a legal move comes first,
-  // because it also shows on top of a piece that stands in front of it.
+  // The piece or the tile under a finger. The mark of an empty square comes
+  // first, because it also shows on top of a piece that stands in front of it.
   function squareUnder(x, y) {
     const place = new Vector2((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
     raycaster.setFromCamera(place, orbit.camera);
     const point = raycaster.ray.intersectPlane(tiles, new Vector3());
     const tile = point && squareAt(point);
-    if (tile && cellOf(tile).matches('.can-move')) {
-      const { x: middleX, z: middleZ } = squarePosition(tile);
-      if (Math.hypot(point.x - middleX, point.z - middleZ) < TARGET_SIZE) return tile;
+    if (tile) {
+      const middle = squarePosition(tile);
+      const distance = Math.hypot(point.x - middle.x, point.z - middle.z);
+      for (const [kind, size] of Object.entries(ON_TOP)) {
+        if (distance < size && cellOf(tile).matches(MARKS[kind])) return tile;
+      }
     }
     const [hit] = raycaster.intersectObject(stage.pieces.object);
     return hit ? hit.object.parent.userData.square : tile;
@@ -144,7 +147,8 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
       facing = view.side;
       turnPieces();
     }
-    if (shadowFrames > 0) shadowMap.needsUpdate = true;
+    // Three.js makes a new shadowMap after the graphics were lost, so ask for it here
+    if (shadowFrames > 0) stage.renderer.shadowMap.needsUpdate = true;
     shadowFrames -= 1;
     stage.render(calm ? 0 : now / 1000, view);
   }
