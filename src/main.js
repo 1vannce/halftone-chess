@@ -1,5 +1,6 @@
 // Starts the game and connects the rules, the board, the menus and saving.
 
+import { pickMove } from './ai/pick-move.js';
 import { createBoard } from './board2d/board.js';
 import { Game } from './game/game.js';
 import { fromSave, loadGame, saveGame, toSave } from './game/save.js';
@@ -74,12 +75,6 @@ async function computerMove() {
     // Stopped by an undo or a new game, so the move is no longer wanted
     if (!signal.aborted) throw error;
   }
-}
-
-// Stand-in until the real computer opponent exists: a random legal move
-async function pickMove(save) {
-  const moves = fromSave(save).legalMoves();
-  return moves[Math.floor(Math.random() * moves.length)];
 }
 
 function startGame(settings) {

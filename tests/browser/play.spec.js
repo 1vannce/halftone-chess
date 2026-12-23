@@ -180,6 +180,24 @@ test('the computer opens when the player picks Black', async ({ page }) => {
   await expect(moves(page).nth(1)).toHaveText('e5');
 });
 
+test('Hard thinks in a worker, and can be stopped', async ({ page }) => {
+  await page.goto(PAGE);
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('radio', { name: 'Hard' }).check();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await expect(page.locator('#far-player')).toContainText('Computer, hard');
+
+  await play(page, 'e2e4');
+  await expect.poll(() => page.workers().length).toBe(1);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(title(page)).toHaveText('Your move');
+
+  await play(page, 'd2d4');
+  await expect(moves(page)).toHaveCount(2);
+  // None would be left if the page had to think by itself
+  await expect.poll(() => page.workers().length).toBe(1);
+});
+
 test('the board turns between two players unless that is off', async ({ page }) => {
   await openSaved(page, 'e2e4');
   const topLeft = page.locator('.grid button').first();
