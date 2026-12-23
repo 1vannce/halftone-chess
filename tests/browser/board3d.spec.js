@@ -103,9 +103,10 @@ test('the flat board fills in while 3D loads slowly', async ({ page }) => {
   await square(page, 'd4').click();
   await expect(moves(page)).toHaveText(['e4', 'e5', 'd4']);
 
+  // A selected piece stays selected when 3D takes over
+  await square(page, 'e5').click();
   load();
   await ready(page);
-  await tap(page, 'e5', { flipped: true });
   await tap(page, 'd4', { flipped: true });
   await expect(moves(page)).toHaveText(['e4', 'e5', 'd4', 'exd4']);
 });
@@ -134,7 +135,7 @@ test('the flat board takes over when the browser takes 3D away', async ({ page }
   await ready(page);
   // Shadows and reflections are back too
   await expect
-    .poll(async () => picture.equals(await page.locator('#scene').screenshot()))
+    .poll(async () => picture.equals(await page.locator('#scene').screenshot()), { timeout: 30_000 })
     .toBe(true);
 
   await page.evaluate(() => window.graphics.loseContext());

@@ -208,10 +208,19 @@ test('15 captured pieces fit on a small phone', async ({ page }) => {
 
   await expect(page.locator('#far-player')).toContainText('Computer, medium');
   await expect(page.locator('#far-player .piece')).toHaveCount(15);
-  const extra = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  // Around the flat board and around the 3D board, with any font
+  await expect(square(page, 'e2')).toBeVisible();
+  const extra = await page.evaluate(() =>
+    ['flat', '3d'].flatMap((board) =>
+      ['system-ui', 'monospace'].map((font) => {
+        document.body.dataset.board = board;
+        document.body.style.fontFamily = font;
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }),
+    ),
   );
-  expect(extra).toBe(0);
+  expect(extra).toEqual([0, 0, 0, 0]);
 });
 
 test('works when the browser blocks storage', async ({ page }) => {

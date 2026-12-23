@@ -692,7 +692,9 @@ body[data-board='3d'] {
   }
 
   h1 {
+    overflow: hidden;
     color: var(--text);
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -706,6 +708,7 @@ body[data-board='3d'] {
 
   #camera {
     display: flex;
+    flex: none;
     padding: 3px;
     border-radius: 999px;
     pointer-events: auto;

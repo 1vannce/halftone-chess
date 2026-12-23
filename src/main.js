@@ -43,7 +43,8 @@ async function load3d() {
       onRestored: () => useBoard('3d'),
     });
     board3d.applyTheme(document.body.dataset.theme);
-    show();
+    // Not show(), which would drop the piece that the player may have selected
+    board3d.update({ game, flipped: isFlipped() });
     useBoard('3d');
     board3d.start();
   } catch (error) {

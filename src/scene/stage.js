@@ -15,6 +15,8 @@ import { createIsland } from './island.js';
 import { createPieces } from './pieces.js';
 import { themes } from './themes.js';
 
+const SHADOW_SIZE = 1024; // pixels on each side of the shadow picture
+
 // Soft white panels in a dark room. The vinyl pieces reflect them.
 function createReflections(renderer) {
   const room = new Scene();
@@ -49,6 +51,7 @@ export function createStage(canvas, orbit) {
   const light = new DirectionalLight('#ffffff', Math.PI);
   light.position.set(-7, 12, 5);
   light.castShadow = true;
+  light.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
   light.shadow.radius = 2.5;
   light.shadow.normalBias = 0.04;
   Object.assign(light.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 2, far: 26 });
@@ -67,7 +70,7 @@ export function createStage(canvas, orbit) {
   }
 
   // Sizes are in CSS pixels. "frame" is the part of the canvas for the board.
-  function resize(size, { frame, maxPixelRatio = 2, shadowSize = 1024 } = {}) {
+  function resize(size, { frame, maxPixelRatio = 2, shadowSize = SHADOW_SIZE } = {}) {
     const pixelRatio = Math.min(devicePixelRatio, maxPixelRatio);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(size.width, size.height, false);

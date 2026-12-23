@@ -33,10 +33,9 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   const stage = createStage(canvas, orbit);
   const marks = createMarks();
   stage.scene.add(marks.object);
-  // Only the pieces move, so shadows are drawn again only when they do. That
-  // takes two frames, because Three.js loses the very first shadow drawing.
+  // Only the pieces move, so shadows are drawn again only when they do
   stage.renderer.shadowMap.autoUpdate = false;
-  let shadowFrames = 2;
+  let shadowsChanged = true;
 
   let facing = 0; // the side that the pieces look at
   let marksChanged = true;
@@ -44,9 +43,9 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
 
   // With reduced motion nothing moves by itself, so a picture is drawn only
   // after a change. Without it, every frame is drawn.
-  let framesToDraw = 2;
+  let pictureChanged = true;
   const redraw = () => {
-    framesToDraw = 2;
+    pictureChanged = true;
   };
 
   function drawPieces(game) {
@@ -66,7 +65,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
       // A knight is easier to know from the side
       piece.rotation.y = facing + (piece.userData.type === 'n' ? 0.7 : 0);
     }
-    shadowFrames = 2;
+    shadowsChanged = true;
   }
 
   function drawMarks() {
@@ -135,8 +134,8 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   let lastFrame = 0;
   function draw(now = lastFrame) {
     const calm = calmMotion.matches;
-    if (calm && framesToDraw <= 0) return;
-    framesToDraw -= 1;
+    if (calm && !pictureChanged) return;
+    pictureChanged = false;
     if (marksChanged) drawMarks();
     marksChanged = false;
     // A long gap, such as a hidden tab, counts as one slow frame
@@ -148,8 +147,8 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
       turnPieces();
     }
     // Three.js makes a new shadowMap after the graphics were lost, so ask for it here
-    if (shadowFrames > 0) stage.renderer.shadowMap.needsUpdate = true;
-    shadowFrames -= 1;
+    if (shadowsChanged) stage.renderer.shadowMap.needsUpdate = true;
+    shadowsChanged = false;
     stage.render(calm ? 0 : now / 1000, view);
   }
 
@@ -168,7 +167,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', () => {
     stage.restore();
-    shadowFrames = 2;
+    shadowsChanged = true;
     redraw();
     onRestored();
   });
@@ -176,6 +175,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   function start() {
     started = true;
     document.body.prepend(canvas);
+    resize();
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     observer.observe(flatBoard);
