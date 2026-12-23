@@ -30,6 +30,7 @@ function directions() {
 export function createBurst() {
   const uniforms = {
     progress: { value: 1 }, // from 0 to 1
+    power: { value: 1 },
     center: { value: new Vector3() },
     fill: { value: new Color() },
     edge: { value: new Color() },
@@ -40,6 +41,7 @@ export function createBurst() {
     alphaToCoverage: true,
     vertexShader: /* glsl */ `
       uniform float progress;
+      uniform float power;
       uniform vec3 center;
       uniform vec2 screen;
       void main() {
@@ -52,10 +54,10 @@ export function createBurst() {
         float away = 1.0 - pow(1.0 - progress, 3.0);
         // Every third dot flies further, so the ball has some depth
         float reach = 0.8 + 0.35 * mod(float(gl_VertexID), 3.0);
-        vec3 place = center + position * (0.3 + reach * away);
+        vec3 place = center + position * (0.3 + reach * away * power);
         place.y = max(place.y - 0.5 * progress * progress, 0.08);
         gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
-        float size = 0.28 * sqrt(1.0 - progress);
+        float size = 0.28 * sqrt(1.0 - progress) * power;
         gl_PointSize = size * screen.y * 0.5 * projectionMatrix[1][1] / gl_Position.w;
       }
     `,
@@ -79,8 +81,9 @@ export function createBurst() {
   dots.frustumCulled = false;
   dots.onBeforeRender = (renderer) => renderer.getDrawingBufferSize(uniforms.screen.value);
 
-  // color: 'w' or 'b', the side of the captured piece
-  function start(color, { x, z }) {
+  // color: 'w' or 'b', the side of the piece. More power means bigger, further and longer.
+  function start(color, { x, z }, power = 1) {
+    uniforms.power.value = power;
     uniforms.fill.value.set(color === 'w' ? WHITE : BLACK);
     uniforms.edge.value.set(color === 'w' ? BLACK : WHITE);
     uniforms.center.value.set(x, 0.45, z);
@@ -92,8 +95,8 @@ export function createBurst() {
   }
 
   function update(seconds) {
-    uniforms.progress.value = Math.min(uniforms.progress.value + seconds / LENGTH, 1);
+    uniforms.progress.value = Math.min(uniforms.progress.value + seconds / (LENGTH * uniforms.power.value), 1);
   }
 
-  return { object: dots, start, stop, update };
+  return { object: dots, start, stop, update, isBusy: () => uniforms.progress.value < 1 };
 }

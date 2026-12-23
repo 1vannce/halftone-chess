@@ -8,6 +8,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   Vector2,
+  Vector3,
 } from '../../vendor/three/three.module.js';
 
 // Shared by every halftone material, so one change updates them all.
@@ -15,6 +16,9 @@ export const halftone = {
   time: { value: 0 },
   dotSize: { value: 0.1 }, // in board squares, see setDotSize
   ink: { value: 0.3 },
+  // A ring of dots that runs over the island: the middle (x and z) and how far it
+  // has come. 0 means there is none.
+  sweep: { value: new Vector3() },
 };
 
 const ORIGIN = new Vector2();
@@ -93,11 +97,14 @@ export function halftoneMaterial({ fade, ...options } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.dotSize = halftone.dotSize;
     shader.uniforms.ink = halftone.ink;
+    shader.uniforms.sweep = halftone.sweep;
     shader.uniforms.fade = { value: fade };
 
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 dotPlace;')
-      .replace('#include <project_vertex>', `#include <project_vertex>\n${surfaceVertex}`);
+      .replace('#include <common>', '#include <common>\nvarying vec3 dotPlace;\nvarying vec2 sweepPlace;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        ${surfaceVertex}
+        sweepPlace = (modelMatrix * vec4(dotPlace, 1.0)).xz;`);
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -105,12 +112,18 @@ export function halftoneMaterial({ fade, ...options } = {}) {
         `#include <common>
         uniform float ink;
         uniform vec2 fade;
+        uniform vec3 sweep;
+        varying vec2 sweepPlace;
         ${surfaceDots}`,
       )
       .replace(
         '#include <opaque_fragment>',
         `float lit = reflectedLight.directDiffuse.g / max(diffuseColor.g, 0.001);
         float shade = 0.72 * (1.0 - smoothstep(0.05, 0.8, lit));
+        if (sweep.z > 0.0) {
+          float behind = sweep.z - length(sweepPlace - sweep.xy);
+          shade = max(shade, smoothstep(0.0, 0.6, behind) * (1.0 - smoothstep(0.6, 3.5, behind)));
+        }
         outgoingLight = diffuseColor.rgb * mix(1.0, ink, halftoneDot(shade, dotSize));
         #ifdef FADE
           diffuseColor.a = halftoneFade(smoothstep(fade.x, fade.y, dotPlace.y));

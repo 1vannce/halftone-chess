@@ -1,6 +1,7 @@
 // Everything around the board: status, both players, captures and the move list.
 
 import { PIECE_NAMES, pieceSvg } from '../board2d/pieces.js';
+import { updateEnding } from './ending.js';
 import { playerName, statusWords } from './words.js';
 
 const find = (id) => document.getElementById(id);
@@ -10,6 +11,7 @@ export function updatePanel(game, { flipped }) {
   const { title, detail } = statusWords(game);
   find('status-title').textContent = title;
   find('status-detail').textContent = detail;
+  find('status').classList.toggle('check', game.inCheck && !game.result);
   find('play-again').hidden = !game.result;
   // A disabled button would drop keyboard focus, so it only says it is off
   find('undo').setAttribute('aria-disabled', !game.canUndo);
@@ -18,6 +20,7 @@ export function updatePanel(game, { flipped }) {
   showPlayer(find('near-player'), flipped ? 'b' : 'w', game);
   showPlayer(find('far-player'), flipped ? 'w' : 'b', game);
   showMoves(game.moves);
+  updateEnding(game);
 }
 
 // A name, and the pieces that player has captured
