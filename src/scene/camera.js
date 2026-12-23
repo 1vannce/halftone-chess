@@ -3,25 +3,25 @@ import { MathUtils, PerspectiveCamera } from '../../vendor/three/three.module.js
 
 const LIMITS = { minTilt: 0.05, maxTilt: 1.35, minZoom: 0.6, maxZoom: 1.5 };
 const START = { tilt: 0.86, zoom: 1 };
-// How much must fit around the board, in board squares: from left to right, and
-// from top to bottom when seen from above and from the front.
-const FIT = { width: 10, top: 10, front: 2.4 };
+const BOARD_REACH = 4.7; // from the middle to an edge, in board squares
 // A finger that moves less than this is a tap, in CSS pixels
 const TAP_DISTANCE = 8;
 const SPEED = 5;
 
+const CIRCLE = Math.PI * 2;
 const { clamp } = MathUtils;
 
-// onTap(x, y) gets a place on the element, in CSS pixels.
-export function createCamera(element, { fit = FIT, onTap } = {}) {
+// reach: how far from the middle everything must be in view, in board squares
+// onTap(x, y): gets a place on the element, in CSS pixels
+export function createCamera(element, { reach = BOARD_REACH, onTap } = {}) {
   const camera = new PerspectiveCamera(32, 1, 5, 90);
   const slope = Math.tan(MathUtils.degToRad(camera.fov / 2));
-  const view = { turn: 0, ...START }; // where the camera is
+  // Where the camera is. "side" is where the player sits, which dragging leaves alone.
+  const view = { side: 0, turn: 0, ...START };
   const goal = { ...view }; // where it is going
   const fingers = new Map();
   let size = { width: 1, height: 1 };
   let frame = { x: 0, y: 0, width: 1, height: 1 };
-  let side = 0;
   let touched = false;
   let tapStart = null;
 
@@ -36,7 +36,7 @@ export function createCamera(element, { fit = FIT, onTap } = {}) {
     goal.turn = view.turn + turn;
     goal.tilt = clamp(view.tilt + tilt, LIMITS.minTilt, LIMITS.maxTilt);
     goal.zoom = clamp(view.zoom * zoom, LIMITS.minZoom, LIMITS.maxZoom);
-    Object.assign(view, goal);
+    Object.assign(view, goal, { side: view.side });
   }
 
   element.addEventListener('pointerdown', (event) => {
@@ -84,11 +84,19 @@ export function createCamera(element, { fit = FIT, onTap } = {}) {
     { passive: false },
   );
 
-  // CSS pixels for each square, at the middle of the board and before zooming.
-  function squareSize(tilt = START.tilt) {
-    const height = fit.top * Math.cos(tilt) + fit.front * Math.sin(tilt);
-    return Math.min(frame.width / fit.width, frame.height / height);
+  // How far away the camera must be, before zooming, to fit the near edge of the
+  // board in the frame. The rest is further away, so it looks smaller and fits too.
+  function fitDistance(tilt) {
+    const height = reach * Math.cos(tilt) + 0.6 * Math.sin(tilt);
+    const fromEdge = 2 * scale() * Math.max(reach / frame.width, height / frame.height);
+    return fromEdge + reach * Math.sin(tilt);
   }
+
+  // CSS pixels for each square, seen from a distance of one square
+  const scale = () => size.height / 2 / slope;
+
+  // CSS pixels for each square in the middle of the board, before zooming
+  const squareSize = () => scale() / fitDistance(START.tilt);
 
   // "frame" is the part of the element where the board should sit.
   function resize(newSize, newFrame = { x: 0, y: 0, ...newSize }) {
@@ -107,22 +115,19 @@ export function createCamera(element, { fit = FIT, onTap } = {}) {
     );
   }
 
+  // A full circle more or less is the same place, so take the nearest one
+  const nearest = (angle, from) => angle + CIRCLE * Math.round((from - angle) / CIRCLE);
+
   // The player sits at White's side, or at Black's when flipped.
   function sitAt(flipped, { jump = false } = {}) {
-    side = flipped ? Math.PI : 0;
-    turnToSide();
-    if (jump) view.turn = goal.turn;
-  }
-
-  // Goes the short way round
-  function turnToSide() {
-    const circle = Math.PI * 2;
-    goal.turn = side + circle * Math.round((view.turn - side) / circle);
+    goal.side = nearest(flipped ? Math.PI : 0, view.side);
+    goal.turn = nearest(goal.side, view.turn);
+    if (jump) Object.assign(view, goal);
   }
 
   // 'side' turns back to the player, 'top' looks down, 'reset' undoes everything
   function show(name) {
-    turnToSide();
+    goal.turn = nearest(goal.side, view.turn);
     if (name === 'top') goal.tilt = LIMITS.minTilt;
     if (name === 'reset') Object.assign(goal, START);
   }
@@ -131,10 +136,13 @@ export function createCamera(element, { fit = FIT, onTap } = {}) {
   // "sway" is a small extra turn, used until someone moves the camera.
   function update(seconds, sway = 0) {
     const part = 1 - Math.exp(-SPEED * seconds);
-    for (const name of Object.keys(goal)) view[name] += (goal[name] - view[name]) * part;
+    for (const name of Object.keys(goal)) {
+      const left = goal[name] - view[name];
+      view[name] = Math.abs(left) < 0.0005 ? goal[name] : view[name] + left * part;
+    }
 
     const turn = view.turn + (touched ? 0 : sway);
-    const distance = (size.height / 2 / slope / squareSize(view.tilt)) * view.zoom;
+    const distance = fitDistance(view.tilt) * view.zoom;
     camera.position.set(
       Math.sin(turn) * Math.sin(view.tilt) * distance,
       Math.cos(view.tilt) * distance,
@@ -142,7 +150,7 @@ export function createCamera(element, { fit = FIT, onTap } = {}) {
     );
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
-    return { turn, tilt: view.tilt };
+    return { side: view.side, turn, tilt: view.tilt };
   }
 
   return { camera, resize, squareSize, sitAt, show, update };

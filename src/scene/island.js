@@ -154,13 +154,17 @@ export function createIsland() {
   add(grassShape(), materials.grass);
   add(rockShape(), materials.rock);
 
+  // Tall trees stand beside the board and small ones behind it, so none of them
+  // hides a piece from either player.
   const trees = [
-    ballTree(-3.4, -5.55, 1.25),
-    ballTree(-1.9, -6.1, 0.85),
-    ballTree(3.9, -5.4, 1.05),
-    ballTree(-5.95, -1.6, 0.95),
+    ballTree(-5.75, -2.9, 1.2),
+    ballTree(-6.2, -1.1, 0.8),
+    ballTree(5.8, -2.6, 1.05),
     ballTree(6.1, 1.4, 1.1),
-    ballTree(5.9, -0.3, 0.7),
+    ballTree(6.2, -0.4, 0.7),
+    ballTree(-2.7, -6.2, 0.65),
+    ballTree(-1.7, -6.45, 0.5),
+    ballTree(3.3, -6.1, 0.6),
   ];
   add(merge(trees.map((tree) => tree.trunk)), materials.trunk);
   add(merge(trees.map((tree) => tree.leaves)), materials.leaves);

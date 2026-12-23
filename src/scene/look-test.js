@@ -12,8 +12,7 @@ const DETAIL = {
   low: { maxPixelRatio: 1, shadowSize: 512 },
 };
 
-// In board squares, see the camera
-const WHOLE_ISLAND = { width: 12.2, top: 8.2, front: 8.2 };
+const ISLAND_REACH = 5.8; // in board squares, see the camera
 
 const SETUP = [
   ['white', 'king', 'e1'],
@@ -47,7 +46,7 @@ function loadFonts() {
 }
 
 function start() {
-  const orbit = createCamera(canvas, { fit: WHOLE_ISLAND });
+  const orbit = createCamera(canvas, { reach: ISLAND_REACH });
   const { renderer, pieces, ...stage } = createStage(canvas, orbit);
 
   // Everyone faces the first camera view, so the faces can be judged.

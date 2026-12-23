@@ -693,6 +693,7 @@ body[data-board='3d'] {
 
   h1 {
     color: var(--text);
+    white-space: nowrap;
   }
 
   #camera,
@@ -712,7 +713,7 @@ body[data-board='3d'] {
 
   #camera button {
     min-height: 38px;
-    padding: 0 12px;
+    padding: 0 10px;
     border: 0;
     border-radius: 999px;
     background: none;
@@ -824,13 +825,17 @@ body[data-board='3d'] {
     }
 
     #record {
+      display: flex;
+      flex-direction: column;
       align-self: start;
+      max-height: calc(100% - 12px);
       margin-top: 12px;
       padding: 14px 20px;
     }
 
     #moves {
-      max-height: max(60px, 100dvh - 360px);
+      max-height: none;
+      min-height: 0;
     }
   }
 }

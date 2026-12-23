@@ -5,7 +5,7 @@ import { Plane, Raycaster, Vector2, Vector3 } from '../../vendor/three/three.mod
 import { PIECE_NAMES } from '../board2d/pieces.js';
 import { squareAt, squarePosition } from './board.js';
 import { createCamera } from './camera.js';
-import { createMarks } from './marks.js';
+import { TARGET_SIZE, createMarks } from './marks.js';
 import { createStage } from './stage.js';
 
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -38,8 +38,9 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   shadowMap.autoUpdate = false;
   let shadowFrames = 2;
 
-  let facing = null; // which way the pieces look: the turn of the player's side
+  let facing = 0; // the side that the pieces look at
   let marksChanged = true;
+  let started = false;
 
   // With reduced motion nothing moves by itself, so a picture is drawn only
   // after a change. Without it, every frame is drawn.
@@ -51,15 +52,21 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   function drawPieces(game) {
     stage.pieces.object.clear();
     for (const { square, type, color } of game.pieces) {
-      const kind = PIECE_NAMES[type];
-      // A knight is easier to know from the side
-      const turn = facing + (kind === 'knight' ? 0.7 : 0);
       const side = color === 'w' ? 'white' : 'black';
-      const piece = stage.pieces.add(side, kind, squarePosition(square), turn);
-      piece.userData.square = square;
+      const piece = stage.pieces.add(side, PIECE_NAMES[type], squarePosition(square));
+      piece.userData = { square, type };
+    }
+    turnPieces();
+    redraw();
+  }
+
+  // All faces look at the player, and turn along when the player changes
+  function turnPieces() {
+    for (const piece of stage.pieces.object.children) {
+      // A knight is easier to know from the side
+      piece.rotation.y = facing + (piece.userData.type === 'n' ? 0.7 : 0);
     }
     shadowFrames = 2;
-    redraw();
   }
 
   function drawMarks() {
@@ -75,28 +82,34 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   // Call after every change to the game, once the flat board is up to date.
   // "flipped" means the player sits at Black's side.
   function update({ game, flipped }) {
-    orbit.sitAt(flipped, { jump: facing === null });
-    facing = flipped ? Math.PI : 0;
+    orbit.sitAt(flipped, { jump: !started });
     drawPieces(game);
   }
 
   const raycaster = new Raycaster();
   const tiles = new Plane(new Vector3(0, 1, 0), 0);
 
-  // The piece or the tile under a finger
+  const cellOf = (square) => flatBoard.querySelector(`[data-square="${square}"]`);
+
+  // The piece or the tile under a finger. The dot of a legal move comes first,
+  // because it also shows on top of a piece that stands in front of it.
   function squareUnder(x, y) {
     const place = new Vector2((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
     raycaster.setFromCamera(place, orbit.camera);
-    const [hit] = raycaster.intersectObject(stage.pieces.object);
-    if (hit) return hit.object.parent.userData.square;
     const point = raycaster.ray.intersectPlane(tiles, new Vector3());
-    return point && squareAt(point);
+    const tile = point && squareAt(point);
+    if (tile && cellOf(tile).matches('.can-move')) {
+      const { x: middleX, z: middleZ } = squarePosition(tile);
+      if (Math.hypot(point.x - middleX, point.z - middleZ) < TARGET_SIZE) return tile;
+    }
+    const [hit] = raycaster.intersectObject(stage.pieces.object);
+    return hit ? hit.object.parent.userData.square : tile;
   }
 
   function onTap(x, y) {
     const square = squareUnder(x, y);
     if (!square) return;
-    const cell = flatBoard.querySelector(`[data-square="${square}"]`);
+    const cell = cellOf(square);
     cell.focus({ preventScroll: true });
     cell.click();
   }
@@ -123,12 +136,17 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     framesToDraw -= 1;
     if (marksChanged) drawMarks();
     marksChanged = false;
-    if (shadowFrames > 0) shadowMap.needsUpdate = true;
-    shadowFrames -= 1;
     // A long gap, such as a hidden tab, counts as one slow frame
     const seconds = calm ? Infinity : Math.min((now - lastFrame) / 1000, 0.1);
     lastFrame = now;
-    stage.render(calm ? 0 : now / 1000, orbit.update(seconds));
+    const view = orbit.update(seconds);
+    if (view.side !== facing) {
+      facing = view.side;
+      turnPieces();
+    }
+    if (shadowFrames > 0) shadowMap.needsUpdate = true;
+    shadowFrames -= 1;
+    stage.render(calm ? 0 : now / 1000, view);
   }
 
   const marksChange = () => {
@@ -152,6 +170,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   });
 
   function start() {
+    started = true;
     document.body.prepend(canvas);
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);

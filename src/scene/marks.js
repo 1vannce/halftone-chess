@@ -45,16 +45,23 @@ const SHAPES = {
   focus: { black: frame(0.44, 0.54), white: frame(0.46, 0.52) },
 };
 
-export const markKinds = Object.keys(SHAPES);
+// A tall piece can hide the empty square behind it, so these show through pieces
+const ON_TOP = 'can-move';
+export const TARGET_SIZE = 0.3; // a little more than the dot, to be easy to tap
+
+const markKinds = Object.keys(SHAPES);
 
 export function createMarks() {
   const marks = new Group();
   marks.rotation.x = -Math.PI / 2;
   marks.position.y = HEIGHT;
-  const paint = {
-    black: new MeshBasicMaterial({ color: '#0d0d0d' }),
-    white: new MeshBasicMaterial({ color: '#f4f4f2' }),
-  };
+  const colors = { black: '#0d0d0d', white: '#f4f4f2' };
+  const paint = {};
+  const paintOnTop = {};
+  for (const [name, color] of Object.entries(colors)) {
+    paint[name] = new MeshBasicMaterial({ color });
+    paintOnTop[name] = new MeshBasicMaterial({ color, depthTest: false });
+  }
 
   // squares: the squares that have each kind of mark, such as { selected: ['e2'] }
   function show(squares) {
@@ -63,7 +70,9 @@ export function createMarks() {
       for (const square of squares[kind] ?? []) {
         const { x, z } = squarePosition(square);
         for (const [color, shape] of Object.entries(SHAPES[kind])) {
-          const mark = new Mesh(shape, paint[color]);
+          const onTop = kind === ON_TOP;
+          const mark = new Mesh(shape, (onTop ? paintOnTop : paint)[color]);
+          if (onTop) mark.renderOrder = color === 'black' ? 2 : 3;
           mark.position.set(x, -z, layer * 0.002 + (color === 'white' ? 0.001 : 0));
           marks.add(mark);
         }

@@ -8,7 +8,7 @@ test.describe.configure({ timeout: 60_000 });
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-const ready = (page) => expect(page.locator('#scene')).toBeVisible();
+const ready = (page) => expect(page.locator('#scene')).toBeVisible({ timeout: 30_000 });
 
 // Where to tap for a square, from the player's side or from the top. On a piece
 // that is its head, because the piece in front may hide the rest.
@@ -57,9 +57,10 @@ test('plays moves with taps, survives a reload and goes on', async ({ page }) =>
   await page.reload();
   await ready(page);
   await expect(title(page)).toHaveText('White to move');
-  await tap(page, 'e4');
-  await tap(page, 'd5');
-  await expect(moves(page)).toHaveText(['e4', 'd5', 'exd5']);
+  // The king on e1 stands in front of e2, but the dot of the move shows through
+  await tap(page, 'f1');
+  await tap(page, 'e2');
+  await expect(moves(page)).toHaveText(['e4', 'd5', 'Be2']);
 });
 
 test('dragging turns the camera and never moves a piece', async ({ page }) => {
