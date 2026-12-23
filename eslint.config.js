@@ -16,4 +16,9 @@ export default defineConfig([
     files: ['tests/**/*.js', '*.config.js'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Browser tests also run code inside the page
+    files: ['tests/browser/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
 ]);
