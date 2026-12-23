@@ -1,6 +1,6 @@
 // The intro on the 3D board, and every way past it.
 
-import { PAGE, expect, keepPieces, moves, openSaved, square, test } from './page.js';
+import { PAGE, expect, keepPieces, moves, openSaved, square, startTwoPlayers, test, title } from './page.js';
 
 // Drawing without a graphics card is slow
 test.describe.configure({ timeout: 120_000 });
@@ -46,6 +46,19 @@ async function holdHalfway(page) {
     const { requestAnimationFrame } = window;
     window.requestAnimationFrame = (draw) => requestAnimationFrame(() => draw(performance.now()));
   });
+}
+
+// 3D loads only when the returned function is called
+async function holdLoading(page) {
+  let load;
+  const wait = new Promise((resolve) => {
+    load = resolve;
+  });
+  await page.route('**/board3d.js', async (route) => {
+    await wait;
+    await route.fallback();
+  });
+  return load;
 }
 
 const count = (page, name) => page.evaluate((key) => window[key], name);
@@ -166,6 +179,62 @@ test('a saved game bypasses the intro, also before its first move', async ({ pag
   await expect(scene(page)).toBeVisible({ timeout: 30_000 });
   expect(await count(page, 'intros')).toBe(0);
   await expect(moves(page)).toHaveCount(0);
+});
+
+for (const [name, storage] of [['', true], [' and storage is blocked', false]]) {
+  test(`no intro over a game that began while 3D was loading${name}`, async ({ page }) => {
+    if (!storage) {
+      await page.addInitScript(() => {
+        Object.defineProperty(window, 'localStorage', {
+          get() {
+            throw new Error('Blocked');
+          },
+        });
+      });
+    }
+    const load = await holdLoading(page);
+    await open(page);
+    await startTwoPlayers(page);
+    await expect(title(page)).toHaveText('White to move');
+    load();
+    await expect(scene(page)).toBeVisible({ timeout: 30_000 });
+    expect(await count(page, 'intros')).toBe(0);
+  });
+}
+
+test('no intro after a move that was undone while 3D was loading', async ({ page }) => {
+  const load = await holdLoading(page);
+  await open(page);
+  await square(page, 'e2').click();
+  await square(page, 'e4').click();
+  await expect(moves(page).first()).toHaveText('e4');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(moves(page)).toHaveCount(0);
+  load();
+  await expect(scene(page)).toBeVisible({ timeout: 30_000 });
+  expect(await count(page, 'intros')).toBe(0);
+});
+
+test('a held key only skips, and F5 is left to the browser', async ({ page }) => {
+  await open(page, { stay: true });
+  await expect(cover(page)).toBeVisible({ timeout: 30_000 });
+  // Playwright sends F5 to the page only, so look at what the page did with it
+  const isLeftAlone = await page.evaluate(() =>
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true }),
+    ),
+  );
+  expect(isLeftAlone).toBe(true);
+  await expect(cover(page)).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'New game' }).focus();
+  // A second "down" without an "up" is a repeat
+  for (let i = 0; i < 3; i += 1) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(cover(page)).toHaveCount(0);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
 });
 
 test('no intro with reduced motion', async ({ page }) => {

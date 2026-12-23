@@ -53,7 +53,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   let started = false;
   let shown = { fen: null, moves: 0 };
   let isFlipped = false;
-  let isNewGame = false; // no save and no moves yet
+  let isStarted = true; // see Game, a new player's first game is not started yet
   let intro = null; // { start, end } while the intro plays
 
   // With reduced motion nothing moves by itself, so a picture is drawn only
@@ -111,7 +111,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   function update({ game, flipped }) {
     // Before a hop starts, so the two never move the same piece
     intro?.end();
-    isNewGame = !game.isRestored && !game.moves.length;
+    isStarted = game.isStarted;
     isFlipped = flipped;
     if (!started) orbit.sitAt(flipped, { jump: true });
     drawPieces(game);
@@ -164,11 +164,11 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     draw();
   }
 
-  // Only for a new game, and not when the player already chose something on the
-  // flat board while 3D was loading
+  // Only for a new player, and not when they already chose something on the flat
+  // board while 3D was loading
   function startIntro() {
     const isBusy = document.querySelector('dialog[open], [aria-selected="true"]');
-    if (!isNewGame || isBusy || calmMotion.matches) return;
+    if (isStarted || isBusy || calmMotion.matches) return;
     const end = showIntro(INTRO_TIME, () => {
       intro = null;
       dropPieces(stage.pieces.object.children, INTRO_TIME);

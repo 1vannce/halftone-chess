@@ -2,6 +2,9 @@
 // so the tap that skips never reaches a piece or a button under it.
 
 const LIFT_TIME = 400; // ms, a click comes well within this after the finger lifts
+// Letters, digits, space and the keys that the game uses. Others, such as F5 or the
+// volume, are left alone.
+const SKIP_KEYS = /^(.|Enter|Escape|Tab|Arrow\w+)$/;
 
 // Shows the title for this many seconds. onEnd runs once: when the time is up,
 // after a tap or a key, or when the returned function is called.
@@ -20,7 +23,6 @@ export function showIntro(seconds, onEnd) {
     if (ended) return;
     ended = true;
     clearTimeout(timer);
-    document.removeEventListener('keydown', onKey, { capture: true });
     delete document.body.dataset.intro;
     // The cover stays, out of sight, until the finger is up and its click is over
     if (!fingerDown) cover.remove();
@@ -29,7 +31,12 @@ export function showIntro(seconds, onEnd) {
 
   function onKey(event) {
     // Leave browser and screen reader shortcuts alone
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.ctrlKey || event.altKey || event.metaKey || !SKIP_KEYS.test(event.key)) return;
+    // The key that skipped may still be held down, so stay until the next one
+    if (ended && !event.repeat) {
+      document.removeEventListener('keydown', onKey, { capture: true });
+      return;
+    }
     // Tab may go on to the first button. Other keys only skip.
     if (event.key !== 'Tab') {
       event.preventDefault();
