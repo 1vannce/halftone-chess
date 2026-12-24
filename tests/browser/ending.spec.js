@@ -1,6 +1,17 @@
 // The check signal and the end of a game, on the flat board and on the 3D board.
 
-import { expect, moves, openSaved, playOnClock, square, startOnClock, test, title } from './page.js';
+import {
+  expect,
+  moves,
+  openSaved,
+  playOnClock,
+  ready,
+  square,
+  startOnClock,
+  stopClock,
+  test,
+  title,
+} from './page.js';
 
 const word = (page) => page.locator('#ending');
 const status = (page) => page.locator('#status-detail');
@@ -45,6 +56,7 @@ test.describe('on the flat board', () => {
       await page.clock.install();
       await openSaved(page, before, settingsFor(startFen));
       await expect(square(page, 'e2')).toBeVisible();
+      await stopClock(page);
       await expect(word(page)).toHaveCount(0);
       await playLast(page, last);
       await expect(word(page)).toHaveText(big + small);
@@ -67,6 +79,8 @@ test.describe('on the flat board', () => {
   test('the buttons work while the big word shows, and a key closes it', async ({ page }) => {
     await page.clock.install();
     await openSaved(page, 'f2f3 e7e5 g2g4', { mode: 'two-player' });
+    await expect(square(page, 'e2')).toBeVisible();
+    await stopClock(page);
     const undo = page.getByRole('button', { name: 'Undo' });
     const mate = () => playLast(page, 'd8h4');
 
@@ -112,7 +126,7 @@ test.describe('on the flat board', () => {
             await page.clock.install();
             await openSaved(page, before, settingsFor(startFen));
             await expect(square(page, 'e2')).toBeVisible();
-            await page.clock.pauseAt(Date.now() + 60_000);
+            await stopClock(page);
             await lookLike(page, board);
             await playLast(page, last);
 
@@ -162,7 +176,7 @@ test.describe('on the flat board', () => {
       await page.clock.install();
       await openSaved(page, before, settingsFor(startFen));
       await expect(square(page, 'e2')).toBeVisible();
-      await page.clock.pauseAt(Date.now() + 60_000);
+      await stopClock(page);
       await playLast(page, last);
       await expect(word(page)).toHaveCount(1);
       for (const [width, height] of SIZES) {
@@ -184,6 +198,8 @@ test.describe('on the flat board', () => {
   test('the big word fits on every screen, and never on top of Play again', async ({ page }) => {
     await page.clock.install();
     await openSaved(page, 'f2f3 e7e5 g2g4', { mode: 'two-player' });
+    await expect(square(page, 'e2')).toBeVisible();
+    await stopClock(page);
     await playLast(page, 'd8h4');
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
@@ -207,8 +223,9 @@ test.describe('on the flat board', () => {
 });
 
 test.describe('on the 3D board', () => {
-  // Drawing without a graphics card is slow
   test.describe.configure({ timeout: 180_000 });
+  // These tests look at the pieces and the page, never at the picture
+  test.use({ drawing: false });
 
   const BEFORE = 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6';
 
@@ -278,35 +295,40 @@ test.describe('on the 3D board', () => {
     await expect(word(page)).toHaveCount(0);
   });
 
-  test('other changes in the middle of the finale leave the end right', async ({ page }) => {
-    await startOnClock(page, BEFORE);
-    await playLast(page, 'h5f7');
-    await run(page, 1500);
-    await page.getByRole('button', { name: 'Switch to day' }).click();
-    await page.getByRole('button', { name: 'Top' }).click();
-    await page.locator('#turn-board').click();
-    await page.setViewportSize({ width: 844, height: 390 });
-    await run(page, 100);
-    expect((await scene(page)).king).not.toBe('standing');
-    // A long time in a hidden tab counts as one frame
-    await page.clock.fastForward(60_000);
-    await expect(word(page)).toHaveCount(0);
+  test.describe('with real drawing', () => {
+    // This one takes 3D away and gives it back, so it also draws
+    test.use({ drawing: true });
 
-    // The flat board takes over, and the end still comes
-    await page.evaluate(() => {
-      const context = document.querySelector('#scene').getContext('webgl2');
-      window.graphics = context.getExtension('WEBGL_lose_context');
-      window.graphics.loseContext();
+    test('other changes in the middle of the finale leave the end right', async ({ page }) => {
+      await startOnClock(page, BEFORE);
+      await playLast(page, 'h5f7');
+      await run(page, 1500);
+      await page.getByRole('button', { name: 'Switch to day' }).click();
+      await page.getByRole('button', { name: 'Top' }).click();
+      await page.locator('#turn-board').click();
+      await page.setViewportSize({ width: 844, height: 390 });
+      await run(page, 100);
+      expect((await scene(page)).king).not.toBe('standing');
+      // A long time in a hidden tab counts as one frame
+      await page.clock.fastForward(60_000);
+      await expect(word(page)).toHaveCount(0);
+
+      // The flat board takes over, and the end still comes
+      await page.evaluate(() => {
+        const context = document.querySelector('#scene').getContext('webgl2');
+        window.graphics = context.getExtension('WEBGL_lose_context');
+        window.graphics.loseContext();
+      });
+      await expect(page.locator('#scene')).toBeHidden();
+      await run(page, 1500);
+      await expect(word(page)).toBeVisible();
+      await page.evaluate(() => window.graphics.restoreContext());
+      await ready(page);
+      await run(page, 4000);
+      await expect(word(page)).toHaveCount(0);
+      expect(await scene(page)).toEqual(GONE);
+      await expect(playAgain(page)).toBeVisible();
     });
-    await expect(page.locator('#scene')).toBeHidden();
-    await run(page, 1500);
-    await expect(word(page)).toBeVisible();
-    await page.evaluate(() => window.graphics.restoreContext());
-    await expect(page.locator('#scene')).toBeVisible();
-    await run(page, 4000);
-    await expect(word(page)).toHaveCount(0);
-    expect(await scene(page)).toEqual(GONE);
-    await expect(playAgain(page)).toBeVisible();
   });
 
   test('a finished game that is loaded shows the king on its side', async ({ page }) => {
