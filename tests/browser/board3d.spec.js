@@ -5,6 +5,7 @@ import {
   expect,
   moves,
   openSaved,
+  ready,
   square,
   startOnClock,
   startTwoPlayers,
@@ -17,8 +18,6 @@ import {
 test.describe.configure({ timeout: 60_000 });
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
-
-const ready = (page) => expect(page.locator('#scene')).toBeVisible({ timeout: 30_000 });
 
 // Where to tap for a square, from the player's side or from the top. On a piece
 // that is its head, because the piece in front may hide the rest.

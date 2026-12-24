@@ -1,9 +1,11 @@
 // The intro on the 3D board, and every way past it.
 
-import { PAGE, expect, keepPieces, moves, openSaved, square, startTwoPlayers, test, title } from './page.js';
+import { PAGE, expect, keepPieces, moves, openSaved, ready, square, startTwoPlayers, test, title } from './page.js';
 
-// Drawing without a graphics card is slow
 test.describe.configure({ timeout: 120_000 });
+
+// These tests look at the pieces and the page, never at the picture
+test.use({ drawing: false });
 
 const cover = (page) => page.locator('#intro');
 const scene = (page) => page.locator('#scene');
@@ -69,14 +71,19 @@ async function playsE4(page) {
   await expect(moves(page).first()).toHaveText('e4');
 }
 
-test('the intro plays once, ends by itself and makes no sound', async ({ page }) => {
-  await open(page);
-  await expect(scene(page)).toBeVisible({ timeout: 30_000 });
-  await expect(cover(page)).toHaveCount(0, { timeout: 30_000 });
-  expect(await count(page, 'intros')).toBe(1);
-  expect(await count(page, 'contexts')).toBe(0);
-  await expect(page.getByRole('button', { name: 'New game' })).toHaveCSS('opacity', '1');
-  await playsE4(page);
+test.describe('with real drawing', () => {
+  // The whole intro is drawn here
+  test.use({ drawing: true });
+
+  test('the intro plays once, ends by itself and makes no sound', async ({ page }) => {
+    await open(page);
+    await ready(page);
+    await expect(cover(page)).toHaveCount(0, { timeout: 30_000 });
+    expect(await count(page, 'intros')).toBe(1);
+    expect(await count(page, 'contexts')).toBe(0);
+    await expect(page.getByRole('button', { name: 'New game' })).toHaveCSS('opacity', '1');
+    await playsE4(page);
+  });
 });
 
 for (const hasTouch of [false, true]) {
