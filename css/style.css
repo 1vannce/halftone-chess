@@ -175,6 +175,8 @@ body[data-theme='day'] .sun {
   right: 0;
   bottom: 4px;
   left: 0;
+  /* Above the shadow of the pill bar, which would dim the text */
+  z-index: 1;
   display: flex;
   justify-content: center;
   color: var(--quiet);
@@ -186,8 +188,10 @@ body[data-theme='day'] .sun {
   display: flex;
   gap: 6px;
   padding: 0 10px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
   border-radius: 999px;
+  /* Solid, so the text can be read whatever is behind it */
+  background: var(--background);
   white-space: nowrap;
 }
 
@@ -780,7 +784,6 @@ body[data-board='3d'] {
   #camera,
   #status,
   .player,
-  #credits p,
   #record {
     border: 1px solid var(--line);
     /* Any less, and the gray text is hard to read over a cloud or a rock */

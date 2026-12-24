@@ -79,3 +79,30 @@ test('is hidden with the other panels during the intro', async ({ page }) => {
   await page.evaluate(() => (document.body.dataset.intro = ''));
   await expect(page.locator('#credits')).toHaveCSS('opacity', '0');
 });
+
+test('nothing is painted over the line, so it keeps its contrast', async ({ page }) => {
+  await openSaved(page, '');
+  await expect(page.locator('body')).toHaveAttribute('data-board', 'flat');
+  for (const layout of ['flat', '3d']) {
+    await page.evaluate((name) => (document.body.dataset.board = name), layout);
+    for (const theme of ['night', 'day']) {
+      await page.evaluate((name) => (document.body.dataset.theme = name), theme);
+      // A dot just inside the line, left of the text. The shadow of the pill bar would tint it.
+      const { x, y, height } = await boxOf(page, '#credits p');
+      const clip = { x: x + 5, y: y + height / 2, width: 1, height: 1 };
+      const shot = (await page.screenshot({ clip, animations: 'disabled' })).toString('base64');
+      const [seen, wanted] = await page.evaluate(async (data) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = new OffscreenCanvas(1, 1).getContext('2d');
+        canvas.drawImage(image, 0, 0);
+        const seen = [...canvas.getImageData(0, 0, 1, 1).data];
+        canvas.fillStyle = getComputedStyle(document.body).getPropertyValue('--background');
+        canvas.fillRect(0, 0, 1, 1);
+        return [seen, [...canvas.getImageData(0, 0, 1, 1).data]];
+      }, shot);
+      expect(seen, `${layout} layout, ${theme}`).toEqual(wanted);
+    }
+  }
+});
