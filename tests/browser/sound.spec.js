@@ -121,6 +121,17 @@ test('on the 3D board the sounds wait for the landing and for the big word', asy
   expect(await started()).toBe(10);
   await run(600);
   expect(await started()).toBe(12);
+
+  // Without 3D there is no landing to wait for
+  await page.evaluate(() => {
+    const context = document.querySelector('#scene').getContext('webgl2');
+    context.getExtension('WEBGL_lose_context').loseContext();
+  });
+  await expect(page.locator('#scene')).toBeHidden();
+  await playOnClock(page, 'd3', 'd4');
+  expect(await started()).toBe(14);
+  await run(1000);
+  expect(await started()).toBe(14);
 });
 
 test('the mute button works and is remembered', async ({ page }) => {

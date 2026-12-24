@@ -104,7 +104,9 @@ function play(move) {
   const names = moveSounds(game, played);
   const ending = game.result ? [names.pop()] : [];
   changed(moveWords(played), { landing: names, ending });
-  if (!board3d) ['landing', 'ending'].forEach(playSounds);
+  // Nothing hops on the flat board, also when the browser has just taken 3D away
+  const isFlat = !board3d || document.body.dataset.board === 'flat';
+  if (isFlat) ['landing', 'ending'].forEach(playSounds);
 }
 
 async function playerMove(from, to) {
