@@ -17,6 +17,15 @@ const find = (id) => document.getElementById(id);
 const turnBoard = find('turn-board');
 const sounds = createPlayer({ muted: !isSoundOn() });
 
+// The sounds of the last move that did not play yet. On the 3D board they wait for the
+// landing and for the big word.
+let waiting = {};
+
+function playSounds(moment) {
+  sounds.play(waiting[moment] ?? []);
+  delete waiting[moment];
+}
+
 let game;
 let thinking = new AbortController();
 
@@ -45,6 +54,8 @@ async function load3d() {
     board3d = createBoard3d(find('board'), {
       onLost: () => useBoard('flat'),
       onRestored: () => useBoard('3d'),
+      onLanding: () => playSounds('landing'),
+      onEnding: () => playSounds('ending'),
     });
     board3d.applyTheme(document.body.dataset.theme);
     // Not show(), which would drop the piece that the player may have selected
@@ -77,7 +88,8 @@ function show() {
 }
 
 // Call after anything that changes the game
-function changed(news) {
+function changed(news, newSounds = {}) {
+  waiting = newSounds;
   saveGame(game);
   show();
   const { title, detail } = statusWords(game);
@@ -87,8 +99,14 @@ function changed(news) {
 
 function play(move) {
   const played = game.move(move);
-  sounds.play(moveSounds(game, played));
-  changed(moveWords(played));
+  // When a reply comes before the last piece has landed
+  playSounds('landing');
+  const names = moveSounds(game, played);
+  const ending = game.result ? [names.pop()] : [];
+  changed(moveWords(played), { landing: names, ending });
+  // Nothing hops on the flat board, also when the browser has just taken 3D away
+  const isFlat = !board3d || document.body.dataset.board === 'flat';
+  if (isFlat) ['landing', 'ending'].forEach(playSounds);
 }
 
 async function playerMove(from, to) {

@@ -72,7 +72,9 @@ export function createStage(canvas, orbit) {
   }
 
   // Sizes are in CSS pixels. "frame" is the part of the canvas for the board.
-  function resize(size, { frame, maxPixelRatio = 2, shadowSize = SHADOW_SIZE } = {}) {
+  // The rest is the quality, see quality.js. A new shadow size needs new shadows.
+  function resize(size, { frame, maxPixelRatio = 2, shadowSize = SHADOW_SIZE, dots = true } = {}) {
+    halftone.dots.value = dots;
     const pixelRatio = Math.min(devicePixelRatio, maxPixelRatio);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(size.width, size.height, false);
