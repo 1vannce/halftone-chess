@@ -1,6 +1,16 @@
 // Plays the game on the 3D board. A graphics card is not needed.
 
-import { PAGE, expect, moves, openSaved, square, startTwoPlayers, test, title } from './page.js';
+import {
+  PAGE,
+  expect,
+  moves,
+  openSaved,
+  square,
+  startOnClock,
+  startTwoPlayers,
+  test,
+  title,
+} from './page.js';
 
 // Without motion the camera is where it should be at once
 // Drawing without a graphics card is slow
@@ -173,6 +183,43 @@ test('the flat board takes over when the browser takes 3D away', async ({ page }
   await tap(page, 'e5', { flipped: true });
   await tap(page, 'd4', { flipped: true });
   await expect(moves(page)).toHaveText(['e4', 'e5', 'd4', 'exd4']);
+});
+
+test('the flat board does the work when the browser has no 3D', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return type.startsWith('webgl') ? null : getContext.call(this, type, ...rest);
+    };
+  });
+  await openSaved(page, 'e2e4 e7e5');
+  await expect(page.locator('body')).toHaveAttribute('data-board', 'flat');
+  await square(page, 'd2').click();
+  await square(page, 'd4').click();
+  await expect(moves(page)).toHaveText(['e4', 'e5', 'd4']);
+  await expect(page.locator('#scene')).toHaveCount(0);
+});
+
+test.describe('on a sharp screen', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test('the picture gets simpler when drawing is slow, and the game goes on', async ({ page }) => {
+    await startOnClock(page, 'e2e4 e7e5');
+    const run = async (frames, time) => {
+      for (let i = 0; i < frames; i += 1) await page.clock.fastForward(time);
+      return page.evaluate(async () => {
+        const { halftone } = await import('/src/scene/halftone.js');
+        return [document.querySelector('#scene').width, halftone.dots.value];
+      });
+    };
+    expect(await run(60, 20)).toEqual([780, true]);
+    expect(await run(12, 100)).toEqual([585, true]);
+    expect(await run(15, 100)).toEqual([390, true]);
+    expect(await run(15, 100)).toEqual([390, false]);
+    await tap(page, 'd2');
+    await tap(page, 'd4');
+    await expect(moves(page)).toHaveText(['e4', 'e5', 'd4']);
+  });
 });
 
 test('the pill bar does not cover the camera buttons on a phone on its side', async ({ page }) => {

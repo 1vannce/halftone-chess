@@ -12,6 +12,7 @@ import { halftone } from './halftone.js';
 import { INTRO_TIME, dropPieces, swingCamera } from './intro.js';
 import { ON_TOP, createMarks } from './marks.js';
 import { createMotion } from './motion.js';
+import { createQuality } from './quality.js';
 import { createStage } from './stage.js';
 
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -53,6 +54,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     growCheck: marks.growCheck,
     onWord: releaseEnding,
   });
+  const quality = createQuality();
   // Only the pieces move, so shadows are drawn again only when they do
   stage.renderer.shadowMap.autoUpdate = false;
   let shadowsChanged = true;
@@ -182,7 +184,8 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
       width: place.width,
       height: place.height,
     };
-    stage.resize({ width, height }, { frame });
+    stage.resize({ width, height }, { frame, ...quality.settings() });
+    shadowsChanged = true;
     redraw();
     draw();
   }
@@ -249,6 +252,12 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     stage.render(time, view);
   }
 
+  function drawFrame(now) {
+    if (quality.frame(now)) resize();
+    draw(now);
+  }
+  document.addEventListener('visibilitychange', quality.settle);
+
   const marksChange = () => {
     marksChanged = true;
     redraw();
@@ -267,6 +276,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
   });
   canvas.addEventListener('webglcontextrestored', () => {
     stage.restore();
+    quality.settle();
     shadowsChanged = true;
     redraw();
     onRestored();
@@ -280,7 +290,7 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     observer.observe(canvas);
     observer.observe(flatBoard);
     startIntro();
-    stage.renderer.setAnimationLoop(draw);
+    stage.renderer.setAnimationLoop(drawFrame);
   }
 
   function applyTheme(theme) {

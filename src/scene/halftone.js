@@ -16,6 +16,9 @@ export const halftone = {
   time: { value: 0 },
   dotSize: { value: 0.1 }, // in board squares, see setDotSize
   ink: { value: 0.3 },
+  // Without dots, only the clouds, the water and the sky keep theirs. The rest gets
+  // an even shade, which is less work for a slow device.
+  dots: { value: true },
   // A ring of dots that runs over the island: the middle (x and z) and how far it
   // has come. 0 means there is none.
   sweep: { value: new Vector3() },
@@ -34,14 +37,18 @@ export function setDotSize(squareSize) {
 const dotFunction = /* glsl */ `
   const mat2 slant = mat2(0.7071, 0.7071, -0.7071, 0.7071);
 
+  // The even gray that the dots look like from far away
+  float evenShade(float tone) {
+    return clamp(1.21 * tone, 0.0, 1.0);
+  }
+
   // "pixel" is the size of one pixel in the grid.
   float dotIn(vec2 grid, float pixel, float tone) {
     float radius = sqrt(clamp(tone, 0.0, 1.0)) * 0.62;
     float softEdge = 0.75 * pixel;
     float dot = 1.0 - smoothstep(radius - softEdge, radius + softEdge, length(fract(grid) - 0.5));
     // Dots too small to see turn into an even gray, so they do not flicker
-    float gray = min(3.14 * radius * radius, 1.0);
-    return mix(dot, gray, smoothstep(0.35, 0.7, pixel)) * smoothstep(0.0, 0.03, tone);
+    return mix(dot, evenShade(tone), smoothstep(0.35, 0.7, pixel)) * smoothstep(0.0, 0.03, tone);
   }
 `;
 
@@ -97,6 +104,8 @@ export function halftoneMaterial({ fade, ...options } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.dotSize = halftone.dotSize;
     shader.uniforms.ink = halftone.ink;
+    // The clouds are the ones with a fade. They always keep their dots.
+    shader.uniforms.dots = fade ? { value: true } : halftone.dots;
     shader.uniforms.sweep = halftone.sweep;
     shader.uniforms.fade = { value: fade };
 
@@ -111,6 +120,7 @@ export function halftoneMaterial({ fade, ...options } = {}) {
         '#include <common>',
         `#include <common>
         uniform float ink;
+        uniform bool dots;
         uniform vec2 fade;
         uniform vec3 sweep;
         varying vec2 sweepPlace;
@@ -124,7 +134,8 @@ export function halftoneMaterial({ fade, ...options } = {}) {
           float behind = sweep.z - length(sweepPlace - sweep.xy);
           shade = max(shade, smoothstep(0.0, 0.6, behind) * (1.0 - smoothstep(0.6, 3.5, behind)));
         }
-        outgoingLight = diffuseColor.rgb * mix(1.0, ink, halftoneDot(shade, dotSize));
+        float printed = dots ? halftoneDot(shade, dotSize) : evenShade(shade);
+        outgoingLight = diffuseColor.rgb * mix(1.0, ink, printed);
         #ifdef FADE
           diffuseColor.a = halftoneFade(smoothstep(fade.x, fade.y, dotPlace.y));
           if (diffuseColor.a < 0.02) discard;
