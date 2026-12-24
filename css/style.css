@@ -21,9 +21,9 @@ body[data-theme='day'] {
   --background: #f4f4f2;
   --surface: #fff;
   --text: #0d0d0d;
-  --quiet: #666;
+  --quiet: #606060;
   --line: rgb(0 0 0 / 12%);
-  --control-line: #858585;
+  --control-line: #7a7a7a;
   --bar-shadow: rgb(0 0 0 / 10%);
   --void-dots: #dededc;
   --slab: #4a4a4a;
@@ -724,6 +724,9 @@ body[data-board='3d'] {
     color: var(--text);
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* An outline, so the name can be read when the scene comes behind it */
+    -webkit-text-stroke: 0.3em var(--background);
+    paint-order: stroke fill;
   }
 
   #camera,
@@ -731,7 +734,8 @@ body[data-board='3d'] {
   .player,
   #record {
     border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--background) 85%, transparent);
+    /* Any less, and the gray text is hard to read over a cloud or a rock */
+    background: color-mix(in srgb, var(--background) 90%, transparent);
   }
 
   #camera {

@@ -46,6 +46,25 @@ test('white pieces stand out from the tiles, and the sky stays quiet', () => {
   }
 });
 
+test('gray text can be read on the see-through panels, whatever is behind them', () => {
+  const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  const share = Number(css.match(/#record \{[^}]*var\(--background\) (\d+)%/)[1]) / 100;
+  const colors = [/^body \{([^}]*)/m, /^body\[data-theme='day'\] \{([^}]*)/m].map(
+    (rule) => css.match(rule)[1],
+  );
+  for (const rules of colors) {
+    const level = (name) => parseInt(rules.match(new RegExp(`--${name}: #(\\w\\w)`))[1], 16);
+    const gray = (value) => `rgb(${[value, value, value].map(Math.round)})`;
+    // A white cloud or a black piece
+    for (const behind of [0, 255]) {
+      const panel = gray(level('background') * share + behind * (1 - share));
+      const contrastOf = (name) => contrast(gray(level(name)), panel);
+      assert.ok(contrastOf('quiet') >= 4.5, `text ${contrastOf('quiet')}`);
+      assert.ok(contrastOf('control-line') >= 3, `switch ${contrastOf('control-line')}`);
+    }
+  }
+});
+
 test('the flat board and the page use the same grays as the scene', () => {
   const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
   const [night, day] = [/^body \{([^}]*)/m, /^body\[data-theme='day'\] \{([^}]*)/m].map(
