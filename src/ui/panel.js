@@ -1,11 +1,14 @@
 // Everything around the board: status, both players, captures and the move list.
 
 import { PIECE_NAMES, pieceSvg } from '../board2d/pieces.js';
+import { VERSION } from '../version.js';
 import { updateEnding } from './ending.js';
 import { playerName, statusWords } from './words.js';
 
 const find = (id) => document.getElementById(id);
 const PIECE_ORDER = 'qrbnp';
+
+find('version').textContent = VERSION;
 
 export function updatePanel(game, { flipped }) {
   const { title, detail } = statusWords(game);
