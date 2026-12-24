@@ -54,7 +54,8 @@ body[data-theme='day'] {
 }
 
 body {
-  --bar-space: 88px;
+  position: relative;
+  --bar-space: 102px;
   --board-size: min(100vw - 24px, 560px);
   min-height: 100dvh;
   padding: 14px 12px var(--bar-space);
@@ -132,7 +133,7 @@ button[aria-disabled='true'] {
 
 nav {
   position: fixed;
-  bottom: 14px;
+  bottom: 28px;
   left: 50%;
   z-index: 1;
   display: flex;
@@ -165,6 +166,48 @@ nav .icon {
 body[data-theme='night'] .moon,
 body[data-theme='day'] .sun {
   display: none;
+}
+
+/* The credit line, at the very end of the page, under the pill bar on a phone */
+
+#credits {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  left: 0;
+  /* Above the shadow of the pill bar, which would dim the text */
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+#credits p {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  /* Solid, so the text can be read whatever is behind it */
+  background: var(--background);
+  white-space: nowrap;
+}
+
+#credits a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+#credits a:focus-visible {
+  outline-offset: 0;
+}
+
+@media (hover: hover) {
+  #credits a:hover {
+    color: var(--text);
+  }
 }
 
 /* Page layout */
@@ -262,7 +305,7 @@ main {
 
 #moves {
   /* Leaves room for the switch and the pill bar on one phone screen */
-  max-height: max(84px, 100dvh - 100vw - 345px);
+  max-height: max(84px, 100dvh - 100vw - 359px);
   margin-top: 6px;
   padding: 0;
   overflow-y: auto;
@@ -619,7 +662,12 @@ body[data-theme='day'] #promotion-dialog .pieces button {
 @media (min-width: 860px), (min-width: 640px) and (orientation: landscape) {
   body {
     --board-size: clamp(280px, 100dvh - 210px, 720px);
-    padding: 20px 24px;
+    padding: 20px 24px 23px;
+  }
+
+  /* A short screen has no height to spare, so the line sits right at the edge */
+  #credits {
+    bottom: 1px;
   }
 
   header {
@@ -682,7 +730,6 @@ body[data-theme='day'] #promotion-dialog .pieces button {
 }
 
 body[data-board='3d'] {
-  position: relative;
   display: flex;
   flex-direction: column;
   height: 100dvh;
@@ -709,6 +756,11 @@ body[data-board='3d'] {
   main {
     position: relative;
     width: 100%;
+  }
+
+  header,
+  main,
+  #credits {
     pointer-events: none;
   }
 
@@ -775,6 +827,7 @@ body[data-board='3d'] {
   }
 
   #play-again,
+  #credits a,
   #moves,
   #turn-board-row {
     pointer-events: auto;
@@ -933,7 +986,8 @@ body[data-board='3d'] {
 body[data-intro] {
   header,
   main,
-  nav {
+  nav,
+  #credits {
     opacity: 0;
   }
 
@@ -983,7 +1037,8 @@ body[data-intro] {
 
 header,
 main,
-nav {
+nav,
+#credits {
   transition: opacity 0.3s;
 }
 
@@ -1071,7 +1126,7 @@ nav {
 @media (orientation: landscape) and (max-height: 480px) {
   #ending {
     justify-content: flex-end;
-    padding-bottom: 8px;
+    padding-bottom: 26px;
   }
 
   #ending .detail {
@@ -1082,7 +1137,7 @@ nav {
 /* A smaller one still has the pill bar at the bottom */
 @media (orientation: landscape) and (max-height: 480px) and (max-width: 639px) {
   #ending {
-    padding-bottom: 80px;
+    padding-bottom: 94px;
   }
 }
 
