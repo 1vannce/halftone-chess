@@ -31,7 +31,8 @@ const MARKS = {
 // flatBoard: the element of the flat board. It also marks the place on the page
 // where the board goes. Throws when the browser cannot start 3D.
 // onLost and onRestored: the browser took the graphics away, or gave them back.
-export function createBoard3d(flatBoard, { onLost, onRestored }) {
+// onLanding: the piece that moved has landed. onEnding: the big word comes up.
+export function createBoard3d(flatBoard, { onLost, onRestored, onLanding, onEnding }) {
   const canvas = document.createElement('canvas');
   canvas.id = 'scene';
   canvas.setAttribute('aria-hidden', 'true');
@@ -52,7 +53,10 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     burst: stage.burst,
     sweep: halftone.sweep,
     growCheck: marks.growCheck,
-    onWord: releaseEnding,
+    onWord() {
+      releaseEnding();
+      onEnding();
+    },
   });
   const quality = createQuality();
   // Only the pieces move, so shadows are drawn again only when they do
@@ -232,7 +236,10 @@ export function createBoard3d(flatBoard, { onLost, onRestored }) {
     lastFrame = now;
     const wasFlying = motion.isFlying();
     if (motion.update(seconds)) shadowsChanged = true;
-    if (wasFlying && !motion.isFlying()) marksChange();
+    if (wasFlying && !motion.isFlying()) {
+      marksChange();
+      onLanding();
+    }
     // The camera waits for the landing, so both players see the move
     if (!motion.isFlying()) orbit.sitAt(isFlipped);
     let view = orbit.update(seconds);

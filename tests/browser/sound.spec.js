@@ -1,6 +1,6 @@
 // Nobody can listen in a test, so these measure the sounds instead.
 
-import { PAGE, expect, moves, openSaved, square, startTwoPlayers, test } from './page.js';
+import { PAGE, expect, moves, openSaved, playOnClock, square, startOnClock, startTwoPlayers, test } from './page.js';
 
 // Drawing without a graphics card is slow
 test.describe.configure({ timeout: 60_000 });
@@ -29,9 +29,9 @@ test('every sound can be heard, is not too loud, and fades out', async ({ page }
   }
 });
 
-// Opens the page and counts the audio contexts it makes and the parts of sounds it starts
-async function openAndCount(page) {
-  await page.addInitScript(() => {
+// Counts the audio contexts that the page makes and the parts of sounds that it starts
+const countSounds = (page) =>
+  page.addInitScript(() => {
     window.contexts = 0;
     window.started = 0;
     window.AudioContext = class extends AudioContext {
@@ -49,6 +49,9 @@ async function openAndCount(page) {
       };
     }
   });
+
+async function openAndCount(page) {
+  await countSounds(page);
   await openSaved(page, 'e2e4');
 }
 
@@ -72,6 +75,52 @@ test('no sound before a tap, then moves can be heard', async ({ page }) => {
   await move(page, 'd7', 'd5');
   await expect(moves(page)).toHaveCount(2);
   await expect.poll(() => count(page)).toEqual([1, 2]);
+});
+
+test('on the 3D board the sounds wait for the landing and for the big word', async ({ page }) => {
+  const run = async (time) => {
+    for (let i = 0; i < time; i += 100) await page.clock.fastForward(100);
+  };
+  const started = async () => (await count(page))[1];
+  await countSounds(page);
+  await startOnClock(page, 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6');
+  await page.getByRole('button', { name: 'Switch to day' }).click();
+  await isReady(page);
+  const mate = () => playOnClock(page, 'h5', 'f7');
+
+  await mate();
+  await run(300);
+  expect(await started()).toBe(0);
+  await run(200);
+  expect(await started()).toBe(2); // the capture
+  await run(1500);
+  await expect(page.locator('#ending')).toHaveCount(0);
+  expect(await started()).toBe(2);
+  await run(1000);
+  await expect(page.locator('#ending')).toBeVisible();
+  expect(await started()).toBe(6); // the checkmate
+
+  // An undo also takes back the sounds that did not play yet
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await undo.click();
+  await mate();
+  await run(200);
+  await undo.click();
+  await run(3000);
+  expect(await started()).toBe(6);
+  await mate();
+  await run(1200);
+  await undo.click();
+  await run(3000);
+  expect(await started()).toBe(8);
+
+  // A second move in the air makes the first one sound at once, so none gets lost
+  await playOnClock(page, 'd2', 'd3');
+  await run(200);
+  await playOnClock(page, 'd7', 'd6');
+  expect(await started()).toBe(10);
+  await run(600);
+  expect(await started()).toBe(12);
 });
 
 test('the mute button works and is remembered', async ({ page }) => {
