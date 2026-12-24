@@ -1,10 +1,12 @@
 // Checks that the 3D board always ends up with the same pieces as the flat board,
 // whatever moved and whatever came in between.
 
-import { expect, moves, playOnClock, square, startOnClock, test } from './page.js';
+import { expect, moves, playOnClock, ready, square, startOnClock, test } from './page.js';
 
-// Drawing without a graphics card is slow
 test.describe.configure({ timeout: 120_000 });
+
+// These tests look at the pieces and the page, never at the picture
+test.use({ drawing: false });
 
 const TO_THE_END = 12; // frames, longer than any move takes
 
@@ -78,62 +80,67 @@ test('every kind of capture and castling ends right', async ({ page }) => {
   await capture('e1g1');
 });
 
-test('an undo, a new game and other changes during a move leave the pieces right', async ({ page }) => {
-  await startOnClock(page, 'e2e4 d7d5');
-  const capture = async () => {
-    await playOnClock(page, 'e4', 'd5');
+test.describe('with real drawing', () => {
+  // This one takes 3D away and gives it back, so it also draws
+  test.use({ drawing: true });
+
+  test('an undo, a new game and other changes during a move leave the pieces right', async ({ page }) => {
+    await startOnClock(page, 'e2e4 d7d5');
+    const capture = async () => {
+      await playOnClock(page, 'e4', 'd5');
+      await run(page, 2);
+      await expectMoving(page);
+    };
+    const undo = page.getByRole('button', { name: 'Undo' });
+
+    await capture();
+    await undo.click();
+    await run(page, 1);
+    await expectSame(page);
+
+    // The theme, the camera, the switch for turning the board, and a long time away
+    await capture();
+    await page.getByRole('button', { name: 'Switch to day' }).click();
+    await page.getByRole('button', { name: 'Top' }).click();
+    await page.locator('#turn-board').click();
+    await run(page, 1);
+    await expectMoving(page);
+    await page.clock.fastForward(60_000);
+    await run(page, TO_THE_END);
+    await expectSame(page);
+
+    // The browser takes 3D away and gives it back, and the game goes on in between
+    await undo.click();
+    await capture();
+    await page.evaluate(() => {
+      const context = document.querySelector('#scene').getContext('webgl2');
+      window.graphics = context.getExtension('WEBGL_lose_context');
+      window.graphics.loseContext();
+    });
+    await expect(page.locator('#scene')).toBeHidden();
+    await playOnClock(page, 'd8', 'd5');
+    await expect(moves(page)).toHaveText(['e4', 'd5', 'exd5', 'Qxd5']);
+    await page.evaluate(() => window.graphics.restoreContext());
+    await ready(page);
+    await run(page, TO_THE_END);
+    await expectSame(page);
+
+    await playOnClock(page, 'b1', 'c3');
+    await run(page, 2);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await run(page, 1);
+    await expectSame(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    await playOnClock(page, 'd5', 'd2');
     await run(page, 2);
     await expectMoving(page);
-  };
-  const undo = page.getByRole('button', { name: 'Undo' });
-
-  await capture();
-  await undo.click();
-  await run(page, 1);
-  await expectSame(page);
-
-  // The theme, the camera, the switch for turning the board, and a long time away
-  await capture();
-  await page.getByRole('button', { name: 'Switch to day' }).click();
-  await page.getByRole('button', { name: 'Top' }).click();
-  await page.locator('#turn-board').click();
-  await run(page, 1);
-  await expectMoving(page);
-  await page.clock.fastForward(60_000);
-  await run(page, TO_THE_END);
-  await expectSame(page);
-
-  // The browser takes 3D away and gives it back, and the game goes on in between
-  await undo.click();
-  await capture();
-  await page.evaluate(() => {
-    const context = document.querySelector('#scene').getContext('webgl2');
-    window.graphics = context.getExtension('WEBGL_lose_context');
-    window.graphics.loseContext();
+    await page.getByRole('button', { name: 'New game' }).click();
+    await page.getByRole('button', { name: 'Start game' }).click();
+    await run(page, 1);
+    await expect(square(page, 'd2')).toHaveAccessibleName('d2, white pawn');
+    await expectSame(page);
   });
-  await expect(page.locator('#scene')).toBeHidden();
-  await playOnClock(page, 'd8', 'd5');
-  await expect(moves(page)).toHaveText(['e4', 'd5', 'exd5', 'Qxd5']);
-  await page.evaluate(() => window.graphics.restoreContext());
-  await expect(page.locator('#scene')).toBeVisible();
-  await run(page, TO_THE_END);
-  await expectSame(page);
-
-  await playOnClock(page, 'b1', 'c3');
-  await run(page, 2);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await run(page, 1);
-  await expectSame(page);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-
-  await playOnClock(page, 'd5', 'd2');
-  await run(page, 2);
-  await expectMoving(page);
-  await page.getByRole('button', { name: 'New game' }).click();
-  await page.getByRole('button', { name: 'Start game' }).click();
-  await run(page, 1);
-  await expect(square(page, 'd2')).toHaveAccessibleName('d2, white pawn');
-  await expectSame(page);
 });
 
 test.describe('with reduced motion', () => {

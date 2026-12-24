@@ -1,9 +1,11 @@
 // Nobody can listen in a test, so these measure the sounds instead.
 
-import { PAGE, expect, moves, openSaved, playOnClock, square, startOnClock, startTwoPlayers, test } from './page.js';
+import { PAGE, expect, moves, playOnClock, ready, square, startOnClock, startTwoPlayers, test } from './page.js';
 
-// Drawing without a graphics card is slow
 test.describe.configure({ timeout: 60_000 });
+
+// These tests look at the pieces and the page, never at the picture
+test.use({ drawing: false });
 
 test('every sound can be heard, is not too loud, and fades out', async ({ page }) => {
   await page.goto(PAGE);
@@ -52,10 +54,16 @@ const countSounds = (page) =>
 
 async function openAndCount(page) {
   await countSounds(page);
-  await openSaved(page, 'e2e4');
+  await startOnClock(page, 'e2e4');
 }
 
 const isReady = (page) => expect.poll(() => page.evaluate(() => window.context?.state)).toBe('running');
+
+// Goes on by frames of a tenth of a second
+async function run(page, time) {
+  for (let i = 0; i < time; i += 100) await page.clock.fastForward(100);
+}
+
 const count = (page) => page.evaluate(() => [window.contexts, window.started]);
 
 async function move(page, from, to) {
@@ -74,13 +82,11 @@ test('no sound before a tap, then moves can be heard', async ({ page }) => {
   expect(await count(page)).toEqual([1, 0]);
   await move(page, 'd7', 'd5');
   await expect(moves(page)).toHaveCount(2);
-  await expect.poll(() => count(page)).toEqual([1, 2]);
+  await run(page, 600);
+  expect(await count(page)).toEqual([1, 2]);
 });
 
 test('on the 3D board the sounds wait for the landing and for the big word', async ({ page }) => {
-  const run = async (time) => {
-    for (let i = 0; i < time; i += 100) await page.clock.fastForward(100);
-  };
   const started = async () => (await count(page))[1];
   await countSounds(page);
   await startOnClock(page, 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6');
@@ -89,14 +95,14 @@ test('on the 3D board the sounds wait for the landing and for the big word', asy
   const mate = () => playOnClock(page, 'h5', 'f7');
 
   await mate();
-  await run(300);
+  await run(page, 300);
   expect(await started()).toBe(0);
-  await run(200);
+  await run(page, 200);
   expect(await started()).toBe(2); // the capture
-  await run(1500);
+  await run(page, 1500);
   await expect(page.locator('#ending')).toHaveCount(0);
   expect(await started()).toBe(2);
-  await run(1000);
+  await run(page, 1000);
   await expect(page.locator('#ending')).toBeVisible();
   expect(await started()).toBe(6); // the checkmate
 
@@ -104,45 +110,61 @@ test('on the 3D board the sounds wait for the landing and for the big word', asy
   const undo = page.getByRole('button', { name: 'Undo' });
   await undo.click();
   await mate();
-  await run(200);
+  await run(page, 200);
   await undo.click();
-  await run(3000);
+  await run(page, 3000);
   expect(await started()).toBe(6);
   await mate();
-  await run(1200);
+  await run(page, 1200);
   await undo.click();
-  await run(3000);
+  await run(page, 3000);
   expect(await started()).toBe(8);
 
   // A second move in the air makes the first one sound at once, so none gets lost
   await playOnClock(page, 'd2', 'd3');
-  await run(200);
+  await run(page, 200);
   await playOnClock(page, 'd7', 'd6');
   expect(await started()).toBe(10);
-  await run(600);
+  await run(page, 600);
   expect(await started()).toBe(12);
+});
 
-  // Without 3D there is no landing to wait for
-  await page.evaluate(() => {
-    const context = document.querySelector('#scene').getContext('webgl2');
-    context.getExtension('WEBGL_lose_context').loseContext();
+test.describe('with real drawing', () => {
+  test.use({ drawing: true });
+
+  test('without 3D there is no landing to wait for', async ({ page }) => {
+    const started = async () => (await count(page))[1];
+    await openAndCount(page);
+    await page.getByRole('button', { name: 'Switch to day' }).click();
+    await isReady(page);
+    await playOnClock(page, 'd7', 'd6');
+    expect(await started()).toBe(0);
+    await run(page, 600);
+    expect(await started()).toBe(2);
+
+    await page.evaluate(() => {
+      const context = document.querySelector('#scene').getContext('webgl2');
+      context.getExtension('WEBGL_lose_context').loseContext();
+    });
+    await expect(page.locator('#scene')).toBeHidden();
+    await playOnClock(page, 'd2', 'd4');
+    expect(await started()).toBe(4);
+    await run(page, 1000);
+    expect(await started()).toBe(4);
   });
-  await expect(page.locator('#scene')).toBeHidden();
-  await playOnClock(page, 'd3', 'd4');
-  expect(await started()).toBe(14);
-  await run(1000);
-  expect(await started()).toBe(14);
 });
 
 test('the mute button works and is remembered', async ({ page }) => {
   await openAndCount(page);
   await page.getByRole('button', { name: 'Turn sound off' }).click();
   await page.reload();
+  await ready(page);
   await expect(page.locator('#sound .waves')).toBeHidden();
 
   await page.getByRole('button', { name: 'Switch to day' }).click();
   await move(page, 'd7', 'd5');
   await expect(moves(page)).toHaveCount(2);
+  await run(page, 600);
   expect(await count(page)).toEqual([0, 0]);
 
   await page.getByRole('button', { name: 'Turn sound on' }).click();
@@ -151,7 +173,8 @@ test('the mute button works and is remembered', async ({ page }) => {
   expect(await count(page)).toEqual([1, 0]);
   await move(page, 'e4', 'd5');
   await expect(moves(page)).toHaveCount(3);
-  await expect.poll(() => count(page)).toEqual([1, 2]);
+  await run(page, 600);
+  expect(await count(page)).toEqual([1, 2]);
 });
 
 test('the game works without audio and without storage', async ({ page }) => {

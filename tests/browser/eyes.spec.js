@@ -2,8 +2,10 @@
 
 import { expect, moves, playOnClock, startOnClock, test } from './page.js';
 
-// Drawing without a graphics card is slow
 test.describe.configure({ timeout: 60_000 });
+
+// These tests look at the pieces and the page, never at the picture
+test.use({ drawing: false });
 
 // Goes on by a few frames of a tenth of a second and returns the largest turn
 // of any pair of eyes, and how far closed the most closed pair is.
