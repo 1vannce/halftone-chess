@@ -1,4 +1,4 @@
-// Keeps the game at 30 frames per second or more. When a device is too slow, the
+// Aims for 30 frames per second or more. When a device is too slow, the
 // picture gets simpler, one step at a time. It never goes back up while the page is
 // open, or it would keep changing between two steps.
 
@@ -10,35 +10,39 @@ export const LEVELS = [
   { maxPixelRatio: 1, shadowSize: 512, dots: false },
 ];
 
-const GOAL = 30; // frames per second
+// Frames per second. Not 30, because some phones and browsers hold a page at 30, and
+// then a lost frame or two is no reason for a simpler picture.
+const TOO_SLOW = 25;
 const CHECK_TIME = 500; // ms, short enough to notice a single move that is slow
-// Two slow checks within this many are too much. One can be a hiccup.
+// A second slow check costs a step when it comes within this many checks, about 10
+// seconds. So one short hiccup is free, but a slow stretch of over a second is not.
 const MEMORY = 20;
+const START_CHECKS = 3; // not counted, because everything is still being made ready
 
 export function createQuality() {
   let level = 0;
   let last = null;
   let elapsed = 0;
   let frames = 0;
-  let isSettling = true;
+  let checksToSkip = START_CHECKS;
   let sinceSlow = Infinity; // checks since the last slow one
 
-  // Call at the start, after a change and after a break. The first check then does not
-  // count, because the browser is still busy getting things ready.
+  // Call after a change and after a break. The next check then does not count, because
+  // the browser is still busy getting things ready.
   function settle() {
     last = null;
     elapsed = 0;
     frames = 0;
-    isSettling = true;
+    checksToSkip = Math.max(checksToSkip, 1);
   }
 
   // Returns true when this check was one too many
   function isTooSlow() {
-    const isSlow = Math.round((frames * 1000) / elapsed) < GOAL;
+    const isSlow = (frames * 1000) / elapsed < TOO_SLOW;
     elapsed = 0;
     frames = 0;
-    if (isSettling) {
-      isSettling = false;
+    if (checksToSkip > 0) {
+      checksToSkip -= 1;
       return false;
     }
     sinceSlow += 1;

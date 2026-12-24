@@ -212,7 +212,8 @@ test.describe('on a sharp screen', () => {
         return [document.querySelector('#scene').width, halftone.dots.value];
       });
     };
-    expect(await run(60, 20)).toEqual([780, true]);
+    // The first checks do not count
+    expect(await run(100, 20)).toEqual([780, true]);
     expect(await run(12, 100)).toEqual([585, true]);
     expect(await run(15, 100)).toEqual([390, true]);
     expect(await run(15, 100)).toEqual([390, false]);
