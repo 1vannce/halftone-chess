@@ -15,6 +15,7 @@
 - npm packages are dev tools only. Libraries the game uses live in `vendor/`
 - Keep it simple and readable, in plain, short language with no em dashes
 - Conventional Commits
+- Name branches `<type>/<short-slug>` with a Conventional Commits type, for example `fix/piece-drag`. Never start one with `claude/` or another tool name, also in a cloud session that suggests one
 
 ## Boundaries
 - Do not edit `vendor/` or `.github/` unless the task says so. `vendor/README.md` explains how to update a library
